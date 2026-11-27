@@ -1,6 +1,6 @@
 # Ray engine evaluation plan: what frees memory, adds speed or improves the look, ranked; and a v5 fine-colour ray engine
 
-Written 2026-11-27. Status: PLAN, no experiment run. Inputs: `ARCADE_RAY_BASELINE.md`, `ARCADE_RAY_RUNBOOK.md`,
+Written 2026-11-27. Status: E0 (except contention), M4 and M1 done 2026-11-27 (section 9); the rest not run. Inputs: `ARCADE_RAY_BASELINE.md`, `ARCADE_RAY_RUNBOOK.md`,
 `~/Projects/Doom/docs/LEAP_ARCADE_LESSONS.md`. "v5" is a new runtime that casts rays in SCLD mode 2 (8x1 colour).
 
 This plan comes before runbook stages 2 to 5: experiments here are throwaway spikes, and only items that are then accepted get built
@@ -74,7 +74,8 @@ Starting point: runtime v2 already has a mode 2 picture definition, a JavaScript
 separate runtime, so it cannot slow or break v4 games. Each step ends with a stop / continue decision by the owner.
 
 **What it must settle**
-- Mode 2 uses both display files, so v4's page flipping goes. A back buffer needs about 4 KB (2 KB bitmap + 2 KB colour).
+- Mode 2 uses both display files, so v4's page flipping goes. A back buffer needs 3,072 B (1,536 bitmap + 1,536 colour) at 16 bytes a row;
+  Doom's layout uses two 2 KB planes. (Corrected from "about 4 KB" after M4.)
 - Doom keeps that buffer at `$D100` / `$F100`. In v4 those areas hold cell and glyph tables, the phase pool and other data, near variables,
   the map and the stack. The unshown attribute areas (`$5800-$5AFF`, `$7800-$7AFF`) are too small alone, `$5B00-$5DF5` holds v4's RAM
   routines, and `$5B00-$5FFF` / `$7B00-$7FFF` vanish while a bank is mapped.
@@ -85,7 +86,7 @@ separate runtime, so it cannot slow or break v4 games. Each step ends with a sto
 
 | step | work | continue only if |
 |---|---|---|
-| V0 | paper design from M4: RAM and ROM map, compiled-game limits, HUD and text in mode 2 (reuse v2's rules), what the language loses | a 4 KB buffer fits and Vaults' variables, map and code still fit; every lost limit is listed and accepted |
+| V0 | paper design from M4 (see its two-halves option): RAM and ROM map, compiled-game limits, HUD and text in mode 2 (reuse v2's rules), what the language loses | the 3,072 B buffer fits (and a kernel can use that layout) and Vaults' variables, map and code still fit; every lost limit is listed and accepted |
 | V1 | walls only: reference picture + Z80 spike with S1's cast, two walls per byte, back buffer + copy; E0 poses | bit exact, and worst walls + copy leaves at least 60,000 T of 234,752 for billboards, logic, HUD and sound |
 | V2 | presentation: straight to screen against back buffer, classified with `fine-check.mjs`, moving camera; under contention in Fuse / ZEsarUX | 0 broken frames apart from split writes and torn frames within the v2 fine contract's limit on TSRun; the contention result is reported |
 | V3 | billboards: first v4-style column scaling with colour; pre-scaled cells only if that misses | worst frame with 3 billboards + measured Vaults logic <= 234,752. If only <= 293,440 (12 frames/s), the owner decides |
@@ -124,3 +125,20 @@ the review of any surprising result go to the main session or the largest model.
 - Not built even in Doom: two inks per byte at 64 rays.
 - Straight-line weapon drawing: Vaults has no weapon picture; revisit if a game needs one.
 - Real hardware is untested; all results are emulator results.
+
+## 9. Results so far (2026-11-27; each re-run by the main session unless marked)
+- **E0 poses** (`arcade/spike/ray-eval/e0/RESULTS.md`): 400 poses per map and column width, cold caches. Worst `ray_render`, walls only:
+  4 px 150,510 (16x16) / 179,247 (32x32) / 150,323 (Vaults); 2 px 259,990 / 316,338 / 260,296. That is 16 to 19 % above the cold 16-pose
+  worst. At 2 px walls alone exceed the 234,752 T tick on all three. The 32x32 worsts also exceed `m8-runtime-perf.mjs`'s limits (174,350 /
+  299,200), which that test does not see. Worst found, not proven worst. The higher-model review of the search is NOT done.
+- **E0 look** (`arcade/spike/ray-eval/look/RESULTS.md`): v4 swim 19.45 % (win walk), 16.87 % (lose). Blind spot (agent's report, not re-run):
+  screen-fixed 1 or 2 px vertical stripes score 0. So swim is only a "not worse than v4" guard; the blind A/B decides. No billboards in these
+  tools yet (needed for L4). The A/B page check in headless Chrome was not re-run.
+- **E0 contention:** not done.
+- **M1** (`arcade/spike/ray-eval/mem/RESULTS.md`): PASS. Free in one piece 639 -> 5,809 B (+5,170; stage 2). The "798 free" of section 4 includes
+  159 B of gaps below `$0100`. Six ray suites pass; Vaults view-on screens and state identical. The title loses its five 2D sprites.
+  `m14-runtime-mode` does not pass (it checks the removed phase pool): adopting needs an adapted test, a second published v4 and a linker
+  choice. No full verify, mutants or other emulators.
+- **M4** (`arcade/spike/ray-eval/mem/RAM-AUDIT.md`; source reading plus watches, not re-checked): no contiguous 4 KB in mode 2 without cutting
+  the game area to 8 KB (Vaults is 12,316 B). Two 1,536 B halves at `$5800` and `$7800`, with the ray RAM routines moved, fit on paper.
+- M3 is not needed now; M2 waits.
