@@ -40,4 +40,10 @@ export const MUTANTS = [
   ['axis .slow: e lost (LD D,A -> LD D,0)', [['    ld e,a\n    ld d,a                      ; D = e\n    ELSE', '    ld e,a\n    ld d,0                      ; D = e\n    ELSE']]],
   ['table: the split starts one entry late (RAY_RECL+128 -> +129)', [['    ld de,RAY_RECL+128', '    ld de,RAY_RECL+129']]],
   ['table: n = 383 not built (LD IY,384 -> 383; an entry no ray reads)', [['    ld iy,384', '    ld iy,383']]],
+  // the inline e = 0 decode (S1_FAST; added with it, before the batch was run on it)
+  ['fast: v = -2048 decoded as e = 0 (CP $10 -> CP $11, the first draft\'s bug)', [['    cp $10                      ; (v = -2048 itself, h = $F8, takes axis)', '    cp $11                      ; (v = -2048 itself, h = $F8, takes axis)']]],
+  ['fast: x negative reported positive (LD A,1 -> LD A,0)', [['    ld a,1\n    ld (R_T0),a\n    call RAY_MULXN+2', '    ld a,0\n    ld (R_T0),a\n    call RAY_MULXN+2']]],
+  ['fast: y positive with the negative multiplier', [['.yf0:\n    RLOOKF\n    ld c,0\n    call RAY_MULYP+2', '.yf0:\n    RLOOKF\n    ld c,0\n    call RAY_MULYN+2']]],
+  ['fast: y positive reported negative (LD C,0 -> LD C,1)', [['.yf0:\n    RLOOKF\n    ld c,0\n', '.yf0:\n    RLOOKF\n    ld c,1\n']]],
+  ['fast: |v| of a negative x wrong in the high byte (SUB H -> ADD A,H)', [['    jr nc,.xax\n    xor a\n    sub l\n    ld l,a\n    sbc a,a\n    sub h\n', '    jr nc,.xax\n    xor a\n    sub l\n    ld l,a\n    sbc a,a\n    add a,h\n']]],
 ];

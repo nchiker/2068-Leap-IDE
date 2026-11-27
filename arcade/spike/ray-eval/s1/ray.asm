@@ -20,6 +20,7 @@
 M_RAY_S:
 
 ; S1 build switches (variants.mjs turns them off one by one to measure each)
+S1_FAST         EQU 1           ; axes with e = 0 decoded inline in ray_one (needs S1_RECIP)
 S1_RECIP        EQU 1           ; the reciprocal table split by byte and indexed by the low byte of w >> 4; a cheaper axis lookup
 RAY_RECL        EQU RAY_RECIP       ; S1_RECIP: low bytes of RECIP[n], n = 128..383, at + (n AND 255)
 RAY_RECH        EQU RAY_RECIP+$100  ;           their high bytes
@@ -828,8 +829,52 @@ ray_cast:
 ; registers (DE = dx, BC = -dy), so nothing is patched per ray.  A first side distance above 32,767 is clamped to $7Fxx (contract (a) 2:
 ; such an axis never steps before the hit, in the reference or here), so |diff| < 32,768 always and the carry of the loop's adds is the
 ; sign of the new diff.  Uses IX and IY (ray_render saves them).
+    IF S1_FAST
+    MACRO RLOOKF
+        ld a,l
+        xor h
+        and $F0
+        xor h
+        rrca
+        rrca
+        rrca
+        rrca
+        ld l,a
+        ld h,RAY_RECL>>8
+        ld e,(hl)
+        inc h
+        ld d,(hl)
+    ENDM
+    ENDIF
 ray_one:
     ld hl,(R_RDX)
+    IF S1_FAST
+    ld a,h                      ; S1_FAST: 2048 <= v <= 6143 or -6144 <= v <= -2049: e = 0, D = RECIP[|v| >> 4] < 512, decoded here
+    sub 8
+    cp 16
+    jr c,.xf0
+    add a,8+$18
+    cp $10                      ; (v = -2048 itself, h = $F8, takes axis)
+    jr nc,.xax
+    xor a
+    sub l
+    ld l,a
+    sbc a,a
+    sub h
+    ld h,a
+    RLOOKF
+    ld a,1
+    ld (R_T0),a
+    call RAY_MULXN+2
+    jp .xd
+.xf0:
+    RLOOKF
+    xor a
+    ld (R_T0),a
+    call RAY_MULXP+2
+    jp .xd
+.xax:
+    ENDIF
     ld bc,(R_MXN)               ; C = R_MXN, B = R_MXP
     call axis
     ld (R_T0),a                 ; 1 = x negative (the 8-bit multiply path clobbers A)
@@ -851,6 +896,31 @@ ray_one:
     push de                     ; dx
     push hl                     ; sdx
     ld hl,(R_RDY)
+    IF S1_FAST
+    ld a,h
+    sub 8
+    cp 16
+    jr c,.yf0
+    add a,8+$18
+    cp $10
+    jr nc,.yax
+    xor a
+    sub l
+    ld l,a
+    sbc a,a
+    sub h
+    ld h,a
+    RLOOKF
+    ld c,1
+    call RAY_MULYN+2
+    jp .yd
+.yf0:
+    RLOOKF
+    ld c,0
+    call RAY_MULYP+2
+    jp .yd
+.yax:
+    ENDIF
     ld bc,(R_MYN)
     call axis
     ld c,a                      ; C = 1 when y negative (the multiply routines keep BC)
