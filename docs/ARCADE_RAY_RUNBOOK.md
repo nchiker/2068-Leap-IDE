@@ -1,6 +1,6 @@
 # Runbook: improving the Leap Arcade ray engine (runtime v4) and its examples, with lessons from the Doom spikes
 
-Status: PLAN, nothing started (written 2026-11-23). Source of the ideas: `/home/charlie.day/Projects/Doom/docs/LEAP_ARCADE_LESSONS.md`
+Status: stage 0 DONE 2026-11-27 (`docs/ARCADE_RAY_BASELINE.md`); stages 1 to 6 not started. Plan written 2026-11-23. Source of the ideas: `/home/charlie.day/Projects/Doom/docs/LEAP_ARCADE_LESSONS.md`
 (read its section 5 first: it supersedes parts of sections 1 to 4). Doom paths below are relative to `~/Projects/Doom/`.
 Scope: the low and medium items only. The fine-colour ray mode ("v5") is out of scope here; it is a separate project (lessons section 3.8).
 
