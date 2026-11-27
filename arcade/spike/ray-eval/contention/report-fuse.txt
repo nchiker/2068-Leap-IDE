@@ -1,0 +1,50 @@
+
+================ fuse (58688 T frame; an emulator's contention model, not hardware) ================
+Limits of CONTRACT.md section 4:
+  PASS  1, 2, 4, 5 on TSRun (harness = E0 per sample, control audit, calibration hand counts, bytes): 0 failures over 24 cartridges
+  PASS  3: control (uncontended) equals TSRun: 19296 of 19296 samples with difference 0
+  PASS  4a: cal_a = 95,470 (0 wrong) and cal_n - cal_a = 400 (0 wrong) in 24 cartridges
+  PASS  4b: cal_c equals the JS prediction in 192 of 192 samples; its cost over TSRun 2061 .. 2526 T
+  PASS  5: checksums equal the JS reference: 77376 of 77376 samples
+  PASS  5: the fault cartridge: mismatching samples [9], seeded [9]
+  PASS  6: repeat of f-stock-m32-4: pictures differ in 0 samples; start phase differs in 0; time differs in 0 of 3224 (0 .. 0 T)
+
+A. stock v4 ray_render against TSRun (all 400 poses a list, 8 phases; T)
+| list | colw | poses | TSRun worst / mean | fuse worst / mean | worst: difference | mean: difference | per sample: min / mean / max difference | per pose, spread over phases: mean / max |
+|---|---|---|---|---|---|---|---|---|
+| m16 | 4 | 400 | 150,510 / 122,975 | 175,204 / 138,409 | +24,694 (+16.4 %) | +15,434 (+12.6 %) | 9,000 / 15,434 / 24,694 (ratio 9.1 .. 16.7 %) | 2,119 / 4,403 |
+| m16 | 2 | 400 | 259,990 / 208,516 | 299,329 / 231,412 | +39,339 (+15.1 %) | +22,895 (+11.0 %) | 11,595 / 22,895 / 39,339 (ratio 7.0 .. 15.2 %) | 2,271 / 4,373 |
+| m32 | 4 | 400 | 179,247 / 135,195 | 213,606 / 154,137 | +34,359 (+19.2 %) | +18,942 (+14.0 %) | 8,506 / 18,942 / 34,458 (ratio 8.6 .. 19.2 %) | 2,773 / 5,961 |
+| m32 | 2 | 400 | 316,338 / 232,484 | 373,313 / 262,434 | +56,975 (+18.0 %) | +29,950 (+12.9 %) | 10,458 / 29,950 / 57,334 (ratio 6.6 .. 18.1 %) | 2,448 / 5,707 |
+| vaults | 4 | 400 | 150,323 / 124,580 | 174,914 / 140,370 | +24,591 (+16.4 %) | +15,790 (+12.7 %) | 8,647 / 15,790 / 24,591 (ratio 9.0 .. 16.6 %) | 2,268 / 4,763 |
+| vaults | 2 | 400 | 260,296 / 211,252 | 299,354 / 234,885 | +39,058 (+15.0 %) | +23,634 (+11.2 %) | 10,230 / 23,634 / 39,391 (ratio 6.4 .. 15.2 %) | 2,148 / 4,424 |
+
+B. The worst pose of each list: on TSRun and under the model
+| list | colw | TSRun worst pose (E0 index): TSRun T, model worst phase | model worst pose: TSRun T, model T |
+|---|---|---|---|
+| m16 | 4 | #96 (3087, 3351, 168): 150,510, 175,204 | #96 (3087, 3351, 168): 150,510, 175,204 |
+| m16 | 2 | #98 (3075, 3391, 172): 259,990, 299,329 | #98 (3075, 3391, 172): 259,990, 299,329 |
+| m32 | 4 | #96 (6847, 449, 84): 179,247, 212,959 | #102 (6919, 321, 87): 179,148, 213,606 |
+| m32 | 2 | #99 (6877, 385, 85): 316,338, 372,882 | #100 (6923, 257, 87): 315,979, 373,313 |
+| vaults | 4 | #80 (7487, 7743, 155): 150,323, 174,914 | #80 (7487, 7743, 155): 150,323, 174,914 |
+| vaults | 2 | #83 (7767, 7871, 148): 260,296, 297,889 | #117 (7455, 7711, 157): 259,963, 299,354 |
+
+C. Attribution: mean difference from TSRun per sample (T) with part of the contended memory moved out (max in brackets)
+| list | colw | stock | code-moved (only screen writes contended) | screen-moved (only RAY_RAM contended) | uncontended |
+|---|---|---|---|---|---|
+| m16 | 4 | 15,434 (24,694) | 1,734 (2,129) | 12,923 (22,697) | 0 (0) |
+| m16 | 2 | 22,895 (39,339) | 1,737 (2,061) | 20,344 (37,434) | 0 (0) |
+| m32 | 4 | 18,942 (34,458) | 1,739 (2,141) | 16,475 (32,187) | 0 (0) |
+| m32 | 2 | 29,950 (57,334) | 1,738 (2,137) | 27,431 (54,575) | 0 (0) |
+| vaults | 4 | 15,790 (24,591) | 1,734 (2,110) | 13,294 (22,599) | 0 (0) |
+| vaults | 2 | 23,634 (39,391) | 1,739 (2,091) | 21,077 (36,770) | 0 (0) |
+
+D. 64 phases: the TSRun worst-total pose of each list (stock; the control beside it)
+| list | colw | TSRun T | fuse min / mean / max over 64 phases | max over the 8 phases of table B | control samples differing from TSRun | checks (cal_c prediction errors, bad pictures, TSRun) |
+|---|---|---|---|---|---|---|
+| m16 | 4 | 150,510 | 172,840 / 174,023 / 175,739 | 175,204 | 0 of 64 | 0, 0, 0 |
+| m16 | 2 | 259,990 | 296,792 / 298,025 / 299,332 | 299,329 | 0 of 64 | 0, 0, 0 |
+| m32 | 4 | 179,247 | 208,471 / 210,878 / 212,959 | 212,959 | 0 of 64 | 0, 0, 0 |
+| m32 | 2 | 316,338 | 368,614 / 371,080 / 372,960 | 372,882 | 0 of 64 | 0, 0, 0 |
+| vaults | 4 | 150,323 | 171,845 / 173,400 / 175,072 | 174,914 | 0 of 64 | 0, 0, 0 |
+| vaults | 2 | 260,296 | 295,653 / 297,127 / 299,106 | 297,889 | 0 of 64 | 0, 0, 0 |
