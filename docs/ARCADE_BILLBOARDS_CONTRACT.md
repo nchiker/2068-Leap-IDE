@@ -110,6 +110,11 @@ tx sort ties). Compiled games are the same bytes unless `RT_*` addresses move (t
 **Sample game:** Vaults is the game that uses it (no source change: the saving is in the runtime). Re-measure its win and lose runs and
 record them in `ARCADE_RUNTIME_API_V4.md` beside today's (median, 95th percentile, worst, ticks over budget).
 
+**Superseded in one rule (2026-11-27):** the "behind the viewer" test of changes 1 and 2 was `tx < 64`. It is now `tx <= 0`, and a billboard
+with `tx` 1..63 is projected at depth 64 (`ARCADE_RAYCASTER_CONTRACT.md` section 3, "Near billboards"). The early rejects of change 2 are
+re-derived for that: both terms <= 0 gives `tx <= 0` (unchanged); `T(dx, cs) <= 0` gives `tx = P2 - P1 <= P2`, so only `P2 = 0` may be
+rejected before `P1` (it was `P2 <= 63`). "Every output is the same" still describes B1 itself.
+
 ## 5a. B1's result (2026-11-11)
 
 Built: changes 1, 2 (both conservative rejects: both terms <= 0 with no multiply; T(dx, cs) <= 0 with P2 <= 63 after one), 3 and 4. Change 5 is

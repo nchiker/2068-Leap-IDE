@@ -66,7 +66,36 @@ The runtime must stay within DOCK chunks 0-1 (16,384 bytes); report the size.
 
 * `SHOW s AT x, y [FRAME f]` stores x, y as unsigned 8.8 world coordinates (no clamp; a position outside the map is simply not drawn). `FLIP` is allowed (mirrored frames as v3). `HIDE` as v3.
 * **World size.** A sprite is a square of side `h / 32` cells (`h` = the asset's height in pixels; the asset is expected to be square; a non-square asset is stretched to a square); it stands on the floor, centred on (x, y). A 32-pixel sprite is as tall as a wall, a 16-pixel one half as tall.
-* **Projection.** Transform to the camera frame; skip if behind the camera or closer than 1/4 cell or farther than the map allows; screen column of the centre and size from the same fixed-point tables as the walls (the hgt table: drawn height in rows = `size_cells * 2 * HGT[dist]`). Drawn at ray-grid resolution: `colw`-pixel columns, source column by nearest neighbour; source rows by nearest neighbour with the same accumulator method as `sprite.asm`.
+* **Projection.** Transform to the camera frame; skip if its centre is not in front of the camera (depth <= 0) or farther than the map allows (a near billboard is drawn: see "Near billboards" below); screen column of the centre and size from the same fixed-point tables as the walls (the hgt table: drawn height in rows = `size_cells * 2 * HGT[dist]`). Drawn at ray-grid resolution: `colw`-pixel columns, source column by nearest neighbour; source rows by nearest neighbour with the same accumulator method as `sprite.asm`.
+* **Near billboards (amendment, 2026-11-27, owner-approved fix; replaces the old rule "closer than 1/4 cell is not drawn", which left a
+  Vaults wraith in melee invisible and unshootable while it hurt: `ARCADE_RAY_BASELINE.md` section 5).** Let `tx` be the true depth (8.8,
+  as computed from the pose) and `dp = max(tx, 64)` the **projection depth**. `tx <= 0`: not drawn. Otherwise:
+
+  | Quantity | Depth used |
+  |---|---|
+  | size (`hgt`, `hpx`, `wpx`, `ustep`, `vstep`) | `dp` (the same as with `tx`: `HGT` is 48 for every depth up to 263) |
+  | lateral screen position (`q = mulP(dp)`, `off = floor(64 |ty| / q)`, the `off >= 192` reject, `sxc`, `L`, the centre column of `BB_TAB`) | `dp` |
+  | `BB_TAB` depth, what `DEPTH()` returns | `dp`, so the depth of a drawn billboard is still never below 64 |
+  | the wall depth test (`tx < wall distance` of the ray) | **true `tx`** |
+  | the far-to-near draw order (equal: lower instance first) | **true `tx`** |
+
+  In one sentence: a billboard nearer than 64 **looks** (size and place) and **measures** as if it were at depth 64, but it keeps its real
+  place **among walls and other billboards**. The wall test must not use `dp`: a viewer can be nearer than 64 to a wall (Vaults lets the
+  player come to 41), and a billboard standing between the viewer and that wall would be hidden behind it, the same invisible state again.
+  The record's depth word (`RAY_BREC`, internal) is the true `tx`. Every billboard with `tx >= 64` is exactly as before.
+
+  **Visible consequences.**
+  * The picture's size and screen position are those of the point (depth 64, lateral `ty`). For `tx < 64` the offset from the middle column
+    is therefore only `tx / 64` of what the true bearing would give: the billboard is pulled toward the middle. Example: `tx` 16, `ty` 32 is a
+    bearing of 63 degrees, outside the 60 degree view, yet its centre is drawn at column 119. A 16 x 16 billboard (55 pixels wide) has a
+    column in view up to `|ty|` about 52, a 32 x 32 one (111 wide) up to about 69, whatever `tx` is in 1..63.
+  * No jump at 64: `dp` is continuous. Nearer than 64 with the same `ty` the size and the place stay still (walls and other billboards can
+    still change what covers it).
+  * It vanishes in one step when `tx` goes from 1 to 0, from wherever it was drawn (possibly 48 rows high in the middle).
+  * A billboard **on** the viewer (`dx = dy = 0`), exactly beside it, or so close that both products floor to 0 or cancel, has `tx <= 0`
+    and is not drawn (`SEEN` -1). A game that must always show an enemy has to keep it off the viewer.
+  * `DEPTH()` is 64 for every drawn billboard nearer than 64, so a game cannot tell them apart by it; the picture still has the nearest on top.
+  * A billboard whose centre is outside the view sideways (`off >= 192`, or no column in the view) is not drawn, as at any depth.
 * **Depth test.** A column is drawn only where the sprite's distance is less than the wall's distance for that ray (compare the distances, or equivalently the `HGT` heights: the sprite column is drawn if its height is greater than the wall's `hh` for that ray; at equal distance the wall wins). Sprites are drawn **after** all walls of the tick, far to near by depth (stable for equal depth, lower instance first).
 * **Pixels.** `bg = (bg AND mask) OR image` per source pixel where the mask bit is the sprite's transparent bit (1 = background shows, as v2/v3 frames). Billboard pixels never write attributes.
 * **`RT_HIT` in ray mode:** instances a, b overlap when `|dx| < Ra + Rb` and `|dy| < Ra + Rb`, with `R = h * 4` (1/256 cells; half the world side), taken from the assets' `h`; hidden instances never hit. (The `hot` box is ignored in ray mode.)
