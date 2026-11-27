@@ -1,0 +1,45 @@
+PASS  the unpatched tree's runtime is byte-identical to production v4
+PASS  unpatched copy: 2400 renders equal the reference
+v4: ray_attrs (boot) 11,115 T, vm_attr_view 2,815 / 2,817 T; RT_END $3d81, 639 B free
+
+== hz
+PASS  limit 1, E0: 2400 renders, garbage bitmap and attributes: 0 differ
+PASS  limit 1, walks and stills (compiled Vaults): 1787 frames, 0 differ
+PASS  limit 3, ray_render T against the unpatched copy: 0 of 2400 poses differ (largest 0 T)
+PASS  limit 3, Vaults win: 1420 ray ticks; hidden file wrong 0, shown file wrong 0 of 1419; window attribute writes with the view on 192, by other code 0 {"vm_attr_view (L1 writer)":192}
+PASS  limit 3, Vaults lose: 361 ray ticks; hidden file wrong 0, shown file wrong 0 of 359; window attribute writes with the view on 384, by other code 0 {"vm_attr_view (L1 writer)":384}
+PASS  limit 4: boot writer 5,628 T (-5487), one file 2,794 / 2,796 T (-21 / -21)
+PASS  limit 5: RT_END +35 B (604 B free after it); modules: mode +60, ray -25
+
+== near
+PASS  limit 1, E0: 2400 renders, garbage bitmap and attributes: 0 differ
+PASS  limit 1, walks and stills (compiled Vaults): 1787 frames, 0 differ
+PASS  limit 3, ray_render T against the unpatched copy: 0 of 2400 poses differ (largest 0 T)
+PASS  limit 3, Vaults win: 1420 ray ticks; hidden file wrong 0, shown file wrong 0 of 1419; window attribute writes with the view on 192, by other code 0 {"vm_attr_view (L1 writer)":192}
+PASS  limit 3, Vaults lose: 361 ray ticks; hidden file wrong 0, shown file wrong 0 of 359; window attribute writes with the view on 384, by other code 0 {"vm_attr_view (L1 writer)":384}
+PASS  limit 4: boot writer 5,628 T (-5487), one file 2,794 / 2,796 T (-21 / -21)
+PASS  limit 5: RT_END +35 B (604 B free after it); modules: mode +60, ray -25
+
+== ceil
+PASS  limit 1, E0: 2400 renders, garbage bitmap and attributes: 0 differ
+PASS  limit 1, walks and stills (compiled Vaults): 1787 frames, 0 differ
+PASS  limit 3, ray_render T against the unpatched copy: 0 of 2400 poses differ (largest 0 T)
+PASS  limit 3, Vaults win: 1420 ray ticks; hidden file wrong 0, shown file wrong 0 of 1419; window attribute writes with the view on 192, by other code 0 {"vm_attr_view (L1 writer)":192}
+PASS  limit 3, Vaults lose: 361 ray ticks; hidden file wrong 0, shown file wrong 0 of 359; window attribute writes with the view on 384, by other code 0 {"vm_attr_view (L1 writer)":384}
+PASS  limit 4: boot writer 5,628 T (-5487), one file 2,794 / 2,796 T (-21 / -21)
+PASS  limit 5: RT_END +35 B (604 B free after it); modules: mode +60, ray -25
+
+== fog
+PASS  limit 1, E0: 2400 renders, garbage bitmap and attributes: 0 differ
+PASS  limit 1, walks and stills (compiled Vaults): 1787 frames, 0 differ
+PASS  limit 3, ray_render T against the unpatched copy: 0 of 2400 poses differ (largest 0 T)
+PASS  limit 3, Vaults win: 1420 ray ticks; hidden file wrong 0, shown file wrong 0 of 1419; window attribute writes with the view on 192, by other code 0 {"vm_attr_view (L1 writer)":192}
+PASS  limit 3, Vaults lose: 361 ray ticks; hidden file wrong 0, shown file wrong 0 of 359; window attribute writes with the view on 384, by other code 0 {"vm_attr_view (L1 writer)":384}
+PASS  limit 4: boot writer 5,628 T (-5487), one file 2,794 / 2,796 T (-21 / -21)
+PASS  limit 5: RT_END +35 B (604 B free after it); modules: mode +60, ray -25
+
+== limit 2: seeded faults (the check must report differences)
+PASS  fault "byte": detected by the per-pose picture comparison (also after boot: 2 files; first: m16/4: after boot, file 0 attribute 456)
+PASS  fault "rows": detected by the per-pose picture comparison (also after boot: 2 files; first: m16/4: after boot, file 0 attribute 552)
+
+every check passed

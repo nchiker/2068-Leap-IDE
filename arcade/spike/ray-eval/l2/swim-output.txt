@@ -1,0 +1,7 @@
+| look | win moving swim % | win turn | win walk-only | lose moving | win moving flicker % |
+|---|---|---|---|---|---|
+| v4 | 19.45 | 17.19 | 21.38 | 16.87 | 6.15 |
+| seam-A | 19.52 | 17.24 | 21.47 | 16.95 | 7.93 |
+| seam-B | 19.76 | 17.64 | 21.57 | 17.28 | 9.21 |
+/home/charlie.day/Projects/Leap-IDE/.claude/worktrees/agent-a6ab80255d4637693/arcade/spike/ray-eval/l2/build/stills: 18 stills, sheet.png, strip.png
+/home/charlie.day/Projects/Leap-IDE/.claude/worktrees/agent-a6ab80255d4637693/arcade/spike/ray-eval/l2/build/ab-l2.html: 4 trials (v4 against each of 2 candidates, 2 times), page 8f7cc4bcba73aa71
