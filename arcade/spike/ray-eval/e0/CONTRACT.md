@@ -55,3 +55,10 @@ Half a session. If it runs out, the result is "not shown", with what was learned
 ## 7. What this cannot show
 The result is the worst pose **found**, not a proven maximum. Not covered: billboards, other maps, Vaults with the door open, interrupts,
 contention.
+
+## Amendment 1 (before any search run): the cold state of section 1
+A trial of the measuring code (no search) showed that section 1's recipe is not pure. With only the kind bytes at $FF, a buffer whose old m
+byte happens to equal the pose's m takes `gen_mul`'s longer miss path (11 T a routine, 44 T a frame: 153,625 then 153,669 T for one pose).
+A running game cannot reach that state, because a buffer's kind never changes, so an equal m is always a hit. The cold state is therefore:
+each of the four wall multiply buffers holds m = (the pose's m) XOR $FF and kind $FF; `R_QUAD` = $FF. This is what a previous frame with a
+different fraction leaves. T is then a function of (map, colw, pose) only; check 5.2 (an independent second measurement) tests that.
