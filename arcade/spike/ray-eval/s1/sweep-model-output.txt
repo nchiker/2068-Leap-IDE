@@ -1,0 +1,19 @@
+S1 model sweep: 1,000,000 frames, 48,000,000 rays (maps m16, m32, vaults, rand0, rand1, rand2, rand3; colw 4 and 2), 42 s
+  model = castFrame on every ray (height, pattern, distance) and in DDA steps: yes, 0 differences
+  invariants: largest |diff| 32767; largest sdx reached 40342; smallest larger |component| 2891; rays with a clamped axis 249020, the other axis' largest side distance on them 7710
+  information (CONTRACT (a) 4): Doom's delta rule would change the pixels of 660,582 of 48,000,000 rays (1.38 %), in 37.0 % of frames; distances of 8.59 % of rays
+    m16/4: 1.38 % of rays
+    m32/4: 1.51 % of rays
+    vaults/4: 1.21 % of rays
+    rand0/4: 1.57 % of rays
+    rand1/4: 1.49 % of rays
+    rand2/4: 1.32 % of rays
+    rand3/4: 1.17 % of rays
+    m32/2: 1.50 % of rays
+    vaults/2: 1.21 % of rays
+    rand0/2: 1.57 % of rays
+    rand1/2: 1.50 % of rays
+    rand2/2: 1.31 % of rays
+    rand3/2: 1.15 % of rays
+    m16/2: 1.37 % of rays
+exit 0
