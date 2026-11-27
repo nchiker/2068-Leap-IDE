@@ -1,0 +1,41 @@
+
+================ zesarux (69888 T frame; an emulator's contention model, not hardware) ================
+Limits of CONTRACT.md section 4:
+  PASS  1, 2, 4, 5 on TSRun (harness = E0 per sample, control audit, calibration hand counts, bytes): 0 failures over 24 cartridges
+  PASS  3: control (uncontended) equals TSRun: 1392 of 1392 samples with difference 0
+  PASS  4a: cal_a = 95,470 (0 wrong) and cal_n - cal_a = 400 (0 wrong) in 24 cartridges
+  FAIL  4b: cal_c equals the JS prediction in 0 of 96 samples (measured - predicted -23 .. -7); its cost over TSRun 1464 .. 2193 T
+        diagnosis (after the result; not a limit): predicted with the data READS not delayed, 96 of 96 samples are exact
+  PASS  5: checksums equal the JS reference: 5664 of 5664 samples
+  PASS  5: the fault cartridge: mismatching samples [9], seeded [9]
+  PASS  6: repeat of z-stock-m32-4: pictures differ in 0 samples; start phase differs in 0; time differs in 0 of 256 (0 .. 0 T)
+
+A. stock v4 ray_render against TSRun (the subset, 4 phases; T)
+| list | colw | poses | TSRun worst / mean | zesarux worst / mean | worst: difference | mean: difference | per sample: min / mean / max difference | per pose, spread over phases: mean / max |
+|---|---|---|---|---|---|---|---|---|
+| m16 | 4 | 61 | 150,510 / 123,251 | 168,405 / 134,712 | +17,895 (+11.9 %) | +11,460 (+9.3 %) | 6,618 / 11,460 / 17,895 (ratio 6.5 .. 12.0 %) | 2,319 / 3,487 |
+| m16 | 2 | 61 | 259,990 / 209,231 | 286,650 / 226,053 | +26,660 (+10.3 %) | +16,823 (+8.0 %) | 8,781 / 16,823 / 27,122 (ratio 5.1 .. 10.5 %) | 1,581 / 3,974 |
+| m32 | 4 | 61 | 179,247 / 139,225 | 203,570 / 153,604 | +24,323 (+13.6 %) | +14,378 (+10.3 %) | 5,709 / 14,378 / 24,323 (ratio 5.7 .. 13.7 %) | 2,847 / 5,800 |
+| m32 | 2 | 60 | 316,338 / 239,283 | 354,176 / 261,663 | +37,838 (+12.0 %) | +22,380 (+9.4 %) | 7,153 / 22,380 / 37,838 (ratio 4.4 .. 12.2 %) | 2,090 / 5,413 |
+| vaults | 4 | 46 | 150,323 / 128,425 | 168,227 / 140,670 | +17,904 (+11.9 %) | +12,246 (+9.5 %) | 5,767 / 12,246 / 18,138 (ratio 5.7 .. 12.1 %) | 2,165 / 3,782 |
+| vaults | 2 | 47 | 260,296 / 219,493 | 287,198 / 238,024 | +26,902 (+10.3 %) | +18,530 (+8.4 %) | 8,234 / 18,530 / 27,320 (ratio 4.9 .. 10.5 %) | 1,684 / 4,123 |
+
+B. The worst pose of each list: on TSRun and under the model
+| list | colw | TSRun worst pose (E0 index): TSRun T, model worst phase | model worst pose: TSRun T, model T |
+|---|---|---|---|
+| m16 | 4 | #96 (3087, 3351, 168): 150,510, 168,405 | #96 (3087, 3351, 168): 150,510, 168,405 |
+| m16 | 2 | #98 (3075, 3391, 172): 259,990, 286,582 | #99 (3075, 3359, 170): 259,874, 286,650 |
+| m32 | 4 | #96 (6847, 449, 84): 179,247, 203,570 | #96 (6847, 449, 84): 179,247, 203,570 |
+| m32 | 2 | #99 (6877, 385, 85): 316,338, 354,176 | #99 (6877, 385, 85): 316,338, 354,176 |
+| vaults | 4 | #80 (7487, 7743, 155): 150,323, 168,227 | #80 (7487, 7743, 155): 150,323, 168,227 |
+| vaults | 2 | #83 (7767, 7871, 148): 260,296, 286,240 | #117 (7455, 7711, 157): 259,963, 287,198 |
+
+C. Attribution: mean difference from TSRun per sample (T) with part of the contended memory moved out (max in brackets)
+| list | colw | stock | code-moved (only screen writes contended) | screen-moved (only RAY_RAM contended) | uncontended |
+|---|---|---|---|---|---|
+| m16 | 4 | 11,460 (17,895) | 1,448 (1,837) | 9,338 (15,632) | 0 (0) |
+| m16 | 2 | 16,823 (27,122) | 1,479 (1,852) | 14,597 (24,886) | 0 (0) |
+| m32 | 4 | 14,378 (24,323) | 1,456 (1,841) | 12,295 (22,334) | 0 (0) |
+| m32 | 2 | 22,380 (37,838) | 1,454 (1,795) | 20,254 (36,217) | 0 (0) |
+| vaults | 4 | 12,246 (18,138) | 1,451 (1,809) | 10,148 (15,651) | 0 (0) |
+| vaults | 2 | 18,530 (27,320) | 1,487 (1,828) | 16,281 (25,783) | 0 (0) |
