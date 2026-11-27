@@ -1,0 +1,85 @@
+S4: the variants (TSRun, no contention; PROC FRAME without interrupt time, whole tick with it). Differences in brackets are against orig.
+
+Size: game code B / game area used B / variables B
+  orig: 11187 / 12316 / 342  (0 code, 0 variables)
+  W2: 11235 / 12364 / 344  (+48 code, +2 variables)
+  W3: 11235 / 12364 / 344  (+48 code, +2 variables)
+  M1: 11374 / 12503 / 354  (+187 code, +12 variables)
+  S1: 11194 / 12323 / 342  (+7 code, 0 variables)
+
+1. PROC FRAME, play ticks
+| set | variant | play ticks | mean (diff) | worst (diff) | MOVEEN mean / worst | ENEMIES + MOVEEN mean / worst | SHOOT + HITEN mean / worst |
+|---|---|---|---|---|---|---|---|
+| win run | orig | 1400 | 19,300 (0) | 37,895 (0) | 4,415 / 8,693 | 8,144 / 14,285 | 149 / 4,012 |
+| win run | W2 | 1400 | 16,807 (-2,493) | 33,190 (-4,705) | 2,048 / 3,486 | 5,743 / 8,582 | 149 / 4,012 |
+| win run | W3 | 1400 | 17,802 (-1,498) | 33,190 (-4,705) | 2,927 / 5,582 | 6,683 / 9,881 | 149 / 4,012 |
+| win run | M1 | 1400 | 18,104 (-1,196) | 35,132 (-2,763) | 1,977 / 3,462 | 7,003 / 10,291 | 149 / 4,012 |
+| win run | S1 | 1400 | 19,300 (0) | 37,895 (0) | 4,415 / 8,693 | 8,144 / 14,285 | 149 / 4,012 |
+| lose run | orig | 335 | 15,331 (0) | 25,643 (0) | 623 / 3,001 | 4,448 / 8,518 | 141 / 141 |
+| lose run | W2 | 335 | 15,525 (+194) | 25,833 (+190) | 623 / 3,001 | 4,642 / 8,708 | 141 / 141 |
+| lose run | W3 | 335 | 15,525 (+194) | 25,833 (+190) | 623 / 3,001 | 4,642 / 8,708 | 141 / 141 |
+| lose run | M1 | 335 | 17,395 (+2,064) | 27,777 (+2,134) | 623 / 3,001 | 6,512 / 10,652 | 141 / 141 |
+| lose run | S1 | 335 | 15,331 (0) | 25,643 (0) | 623 / 3,001 | 4,448 / 8,518 | 141 / 141 |
+| both runs | orig | 1735 | 18,534 (0) | 37,895 (0) | 3,683 / 8,693 | 7,430 / 14,285 | 148 / 4,012 |
+| both runs | W2 | 1735 | 16,560 (-1,974) | 33,190 (-4,705) | 1,773 / 3,486 | 5,531 / 8,708 | 148 / 4,012 |
+| both runs | W3 | 1735 | 17,363 (-1,171) | 33,190 (-4,705) | 2,483 / 5,582 | 6,289 / 9,881 | 148 / 4,012 |
+| both runs | M1 | 1735 | 17,967 (-567) | 35,132 (-2,763) | 1,715 / 3,462 | 6,908 / 10,652 | 148 / 4,012 |
+| both runs | S1 | 1735 | 18,534 (0) | 37,895 (0) | 3,683 / 8,693 | 7,430 / 14,285 | 148 / 4,012 |
+| forced fight | orig | 4872 | 23,749 (0) | 53,713 (0) | 6,550 / 9,022 | 12,517 / 17,505 | 1,074 / 16,144 |
+| forced fight | W2 | 4872 | 20,487 (-3,262) | 46,318 (-7,395) | 4,107 / 9,015 | 9,270 / 17,062 | 1,097 / 16,270 |
+| forced fight | W3 | 4872 | 21,636 (-2,113) | 46,353 (-7,360) | 4,938 / 9,022 | 10,400 / 17,637 | 1,095 / 16,280 |
+| forced fight | M1 | 4872 | 20,360 (-3,389) | 46,449 (-7,264) | 2,621 / 3,222 | 9,217 / 13,287 | 1,121 / 15,951 |
+| forced fight | S1 | 4872 | 23,680 (-69) | 48,969 (-4,744) | 6,550 / 9,022 | 12,517 / 17,505 | 1,005 / 14,619 |
+
+2. Whole tick of the Vaults runs (as arcade-m8-vaults-perf.mjs: the first 3 ticks left out; worst play tick without the first two ticks of the scene)
+| run | variant | median | 95th | worst play tick | over 234,752 (of them play ticks) | worst ray_render |
+|---|---|---|---|---|---|---|
+| win | orig | 156,742 | 185,490 | 260,663 | 8 (6) | 222,788 |
+| win | W2 | 154,245 | 187,912 | 238,405 | 6 (4) | 218,142 |
+| win | W3 | 155,567 | 182,691 | 260,711 | 12 (10) | 222,788 |
+| win | M1 | 155,272 | 182,811 | 243,869 | 7 (5) | 219,150 |
+| win | S1 | 156,742 | 185,490 | 260,663 | 8 (6) | 222,788 |
+| lose | orig | 149,434 | 173,230 | 203,701 | 6 (0) | 179,845 |
+| lose | W2 | 149,605 | 173,396 | 203,891 | 6 (0) | 179,845 |
+| lose | W3 | 149,605 | 173,396 | 203,891 | 6 (0) | 179,845 |
+| lose | M1 | 151,442 | 175,097 | 205,835 | 6 (0) | 179,845 |
+| lose | S1 | 149,434 | 173,230 | 203,701 | 6 (0) | 179,845 |
+
+3. The forced fight, whole tick and picture (play ticks)
+| variant | whole tick median | 95th | worst | over 234,752 | ray_render mean | worst | per tick, mean: wraiths awake | MOVEEN calls | most MOVEEN calls | health lost per 100 ticks |
+|---|---|---|---|---|---|---|---|---|---|---|
+| orig | 154,148 | 445,835 | 582,072 | 701 of 4872 | 159,770 | 531,913 | 5.00 | 2.50 | 3 | 76 |
+| W2 | 157,321 | 363,446 | 552,974 | 652 of 4872 | 157,189 | 502,034 | 3.15 | 1.57 | 3 | 74 |
+| W3 | 157,326 | 383,119 | 552,974 | 664 of 4872 | 157,988 | 502,034 | 3.77 | 1.89 | 3 | 75 |
+| M1 | 156,858 | 302,912 | 519,359 | 688 of 4872 | 157,355 | 495,953 | 5.00 | 1.00 | 1 | 66 |
+| S1 | 154,148 | 445,835 | 577,290 | 699 of 4872 | 159,770 | 531,913 | 5.00 | 2.50 | 3 | 76 |
+
+4. Gameplay on the recorded runs (the same stick input for every variant)
+win run
+| variant | first tick whose state differs from orig (what) | first play: ends at tick, how | health at that end / lowest before | touches (health lost / 10) | kills, score at that end | wraiths awake: mean / most | MOVEEN calls a play tick: mean | distance the wraiths moved (cells) |
+|---|---|---|---|---|---|---|---|---|
+| orig | none | 1417, treasure | 20 / 20 | 12 | 0, 670 | 3.76 / 5 | 1.88 | 348.1 |
+| W2 | 341 (ea) | 1417, treasure | 100 / 80 | 2 | 0, 750 | 1.74 / 2 | 0.87 | 134.2 |
+| W3 | 508 (ea) | 1417, treasure | 60 / 40 | 8 | 0, 710 | 2.51 / 3 | 1.25 | 216.6 |
+| M1 | 343 (ex) | 1417, treasure | 80 / 40 | 6 | 0, 730 | 3.76 / 5 | 0.87 | 186.0 |
+| S1 | none | 1417, treasure | 20 / 20 | 12 | 0, 670 | 3.76 / 5 | 1.88 | 348.1 |
+lose run
+| variant | first tick whose state differs from orig (what) | first play: ends at tick, how | health at that end / lowest before | touches (health lost / 10) | kills, score at that end | wraiths awake: mean / most | MOVEEN calls a play tick: mean | distance the wraiths moved (cells) |
+|---|---|---|---|---|---|---|---|---|
+| orig | none | 312, dead | 0 / 0 | 10 | 0, 0 | 0.53 / 1 | 0.26 | 11.2 |
+| W2 | none | 312, dead | 0 / 0 | 10 | 0, 0 | 0.53 / 1 | 0.26 | 11.2 |
+| W3 | none | 312, dead | 0 / 0 | 10 | 0, 0 | 0.53 / 1 | 0.26 | 11.2 |
+| M1 | none | 312, dead | 0 / 0 | 10 | 0, 0 | 0.53 / 1 | 0.26 | 11.2 |
+| S1 | none | 312, dead | 0 / 0 | 10 | 0, 0 | 0.53 / 1 | 0.26 | 11.2 |
+
+5. Gameplay in the forced fight, script "stand" (the player does not move): ticks of play until a wraith first hurts him, and health lost per 100 ticks
+| arena | orig | W2 | W3 | M1 | S1 |
+|---|---|---|---|---|---|
+| a0near stand | 8, 84 | 8, 84 | 8, 84 | 19, 79 | 8, 84 |
+| a0far stand | 26, 74 | 31, 74 | 26, 74 | 55, 64 | 26, 74 |
+| a1near stand | 8, 84 | 8, 84 | 8, 84 | 24, 74 | 8, 84 |
+| a1far stand | 12, 79 | 26, 74 | 26, 74 | 40, 69 | 12, 79 |
+| a2near stand | 8, 84 | 9, 84 | 8, 84 | 17, 79 | 8, 84 |
+| a2far stand | 8, 84 | 8, 84 | 8, 84 | 24, 74 | 8, 84 |
+| a3near stand | 8, 84 | 9, 84 | 8, 84 | 17, 79 | 8, 84 |
+| a3far stand | 8, 84 | 8, 84 | 8, 84 | 24, 74 | 8, 84 |
