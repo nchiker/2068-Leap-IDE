@@ -142,3 +142,9 @@ the review of any surprising result go to the main session or the largest model.
 - **M4** (`arcade/spike/ray-eval/mem/RAM-AUDIT.md`; source reading plus watches, not re-checked): no contiguous 4 KB in mode 2 without cutting
   the game area to 8 KB (Vaults is 12,316 B). Two 1,536 B halves at `$5800` and `$7800`, with the ray RAM routines moved, fit on paper.
 - M3 is not needed now; M2 waits.
+- **L1** attribute bands (`l1/`, candidates `hz`, `near`, `ceil`, `fog`): all meet the L1 contract limits (check re-run). Free per frame (T differs
+  on 0 of 2,400 poses), ROM +35 B, RAM 0. Swim is worse for all four: 19.67 / 20.61 / 20.16 / 21.09 against 19.45. So under section 2 none
+  counts as a look gain unless the owner replaces the swim rule. Status OPEN (owner's blind A/B not yet done). The table is fixed in the runtime.
+- **L2** seams (`l2/`): A (cell, face) ROM +58 B, mean rise about 5,000 to 5,600 T at 4 px, swim 19.52 (misses by 0.07). B (also half cells)
+  ROM +123 B, fails the speed limit (check re-run), swim 19.76. By the limits as written: both REJECT unless the owner replaces them.
+- L1 and L2 write-ups: there is no RESULTS.md; the evidence is `CONTRACT.md`, `check-output.txt` and `swim-output.txt` in each folder.
