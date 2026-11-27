@@ -1,0 +1,68 @@
+S3 prototype: option C, the drawn size clamped (hgt <= cap).  TSRun, no contention.
+
+PASS  the unpatched copy's runtime.bin is byte-identical to production v4
+PASS  cap 32: ROM +6 B (RT_END 15745 -> 15751, free 633 B); RAM 0 B
+PASS  cap 24: ROM +6 B (RT_END 15745 -> 15751, free 633 B); RAM 0 B
+PASS  win: production equals the unchanged reference on all 1420 frames
+PASS  lose: production equals the unchanged reference on all 361 frames
+
+==== cap 32 ====
+PASS  win: the copy equals the capped reference on all 1420 frames (window bytes, attributes, BB_TAB)
+PASS  win: the copy's picture differs from production's exactly on the frames where the capped reference differs from the unchanged one
+  win, replay of the same states: frames whose picture changes 85 of 1420; frames saving >= 5,000 T: 73; largest saving 34,665; mean saving 841
+    ray_render worst 222,788 -> 189,117; mean 135,907 -> 135,066; ray_bb worst 94,495 -> 62,076
+    frames with no billboard past the cap: 1251, added T on them -0 .. 76
+    BB_TAB differs from production (same state) on 3 frames: tick 891 inst 8 214/0 -> 0/65535; tick 963 inst 11 357/0 -> 0/65535; tick 1106 inst 1 236/0 -> 0/65535
+  win, the whole game: whole tick 95th 185,490 -> 183,975; worst 1,054,485 -> 1,054,485; worst play tick (play scene, without its first two ticks: 1418 / 1418 ticks) 260,663 -> 226,313; over 234,752: 8 -> 2 (of them play ticks 6 -> 0)
+    in-game ray_render worst 222,788 -> 189,117
+    game state (all variables and the game arrays at each tick's end): identical to production on every tick; ticks run 1436 / 1436
+PASS  lose: the copy equals the capped reference on all 361 frames (window bytes, attributes, BB_TAB)
+PASS  lose: the copy's picture differs from production's exactly on the frames where the capped reference differs from the unchanged one
+  lose, replay of the same states: frames whose picture changes 2 of 361; frames saving >= 5,000 T: 2; largest saving 9,441; mean saving 26
+    ray_render worst 179,845 -> 177,630; mean 133,260 -> 133,234; ray_bb worst 44,993 -> 42,179
+    frames with no billboard past the cap: 219, added T on them -0 .. 57
+    BB_TAB differs from production (same state) on 0 frames
+  lose, the whole game: whole tick 95th 173,230 -> 173,268; worst 1,055,481 -> 1,055,481; worst play tick (play scene, without its first two ticks: 357 / 357 ticks) 203,701 -> 202,087; over 234,752: 6 -> 6 (of them play ticks 0 -> 0)
+    in-game ray_render worst 179,845 -> 177,630
+    game state (all variables and the game arrays at each tick's end): identical to production on every tick; ticks run 392 / 392
+PASS  the check can fail: on the runs the capped reference differs from the unchanged one on 87 frames, production's picture from the copy's on 87
+PASS  M1 cases: 3120 renders (wraith 16 x 16 and 32 x 32, both column widths) equal the capped reference, 0 mismatches
+PASS  colw 4: 2100 random scenes equal the capped reference, 0 mismatches; on 1042 of them the unchanged reference draws another picture (so the check can tell them apart)
+PASS  colw 2: 2100 random scenes equal the capped reference, 0 mismatches; on 1109 of them the unchanged reference draws another picture (so the check can tell them apart)
+
+==== cap 24 ====
+PASS  win: the copy equals the capped reference on all 1420 frames (window bytes, attributes, BB_TAB)
+PASS  win: the copy's picture differs from production's exactly on the frames where the capped reference differs from the unchanged one
+  win, replay of the same states: frames whose picture changes 124 of 1420; frames saving >= 5,000 T: 90; largest saving 51,533; mean saving 1,370
+    ray_render worst 222,788 -> 177,426; mean 135,907 -> 134,537; ray_bb worst 94,495 -> 46,891
+    frames with no billboard past the cap: 1151, added T on them -0 .. 57
+    BB_TAB differs from production (same state) on 8 frames: tick 195 inst 5 292/127 -> 0/65535; tick 877 inst 8 367/0 -> 0/65535; tick 891 inst 8 214/0 -> 0/65535; tick 963 inst 11 357/0 -> 0/65535; tick 997 inst 2 250/0 -> 0/65535; tick 1106 inst 1 236/0 -> 0/65535; tick 1349 inst 15 387/0 -> 0/65535; tick 1407 inst 15 209/127 -> 0/65535
+  win, the whole game: whole tick 95th 185,490 -> 180,311; worst 1,054,485 -> 1,054,485; worst play tick (play scene, without its first two ticks: 1418 / 1418 ticks) 260,663 -> 214,622; over 234,752: 8 -> 2 (of them play ticks 6 -> 0)
+    in-game ray_render worst 222,788 -> 177,426
+    game state (all variables and the game arrays at each tick's end): identical to production on every tick; ticks run 1436 / 1436
+PASS  lose: the copy equals the capped reference on all 361 frames (window bytes, attributes, BB_TAB)
+PASS  lose: the copy's picture differs from production's exactly on the frames where the capped reference differs from the unchanged one
+  lose, replay of the same states: frames whose picture changes 6 of 361; frames saving >= 5,000 T: 3; largest saving 18,108; mean saving 88
+    ray_render worst 179,845 -> 175,631; mean 133,260 -> 133,172; ray_bb worst 44,993 -> 40,180
+    frames with no billboard past the cap: 216, added T on them -0 .. 57
+    BB_TAB differs from production (same state) on 1 frames: tick 195 inst 5 292/127 -> 0/65535
+  lose, the whole game: whole tick 95th 173,230 -> 173,118; worst 1,055,481 -> 1,055,481; worst play tick (play scene, without its first two ticks: 357 / 357 ticks) 203,701 -> 200,088; over 234,752: 6 -> 6 (of them play ticks 0 -> 0)
+    in-game ray_render worst 179,845 -> 175,631
+    game state (all variables and the game arrays at each tick's end): identical to production on every tick; ticks run 392 / 392
+PASS  the check can fail: on the runs the capped reference differs from the unchanged one on 130 frames, production's picture from the copy's on 130
+PASS  M1 cases: 3120 renders (wraith 16 x 16 and 32 x 32, both column widths) equal the capped reference, 0 mismatches
+PASS  colw 4: 2100 random scenes equal the capped reference, 0 mismatches; on 1185 of them the unchanged reference draws another picture (so the check can tell them apart)
+PASS  colw 2: 2100 random scenes equal the capped reference, 0 mismatches; on 1239 of them the unchanged reference draws another picture (so the check can tell them apart)
+
+==== option G (8 px grid for near billboards), ESTIMATE ONLY, not built ====
+Per drawn row the generated code spends about 64-68 T per ray column (two BIT (IX+d), two JR, AND / OR: instruction timings), plus 18 T per byte.
+An 8 px grid keeps one such test per byte, so about 66 T x (ray columns - bytes) x rows is saved in the rows. Code generation and a
+possible extra per-pair depth test are not counted.  colw 4, billboards with tx < threshold, on the production frames:
+  threshold 320, win: frames with an estimated saving >= 5,000 T: 32; largest 22,176; on the costliest ray_render frame 22,176
+  threshold 320, lose: frames with an estimated saving >= 5,000 T: 0; largest 2,772; on the costliest ray_render frame 0
+  threshold 384, win: frames with an estimated saving >= 5,000 T: 40; largest 22,176; on the costliest ray_render frame 22,176
+  threshold 384, lose: frames with an estimated saving >= 5,000 T: 0; largest 4,884; on the costliest ray_render frame 4,884
+  threshold 512, win: frames with an estimated saving >= 5,000 T: 52; largest 22,176; on the costliest ray_render frame 22,176
+  threshold 512, lose: frames with an estimated saving >= 5,000 T: 1; largest 5,346; on the costliest ray_render frame 4,884
+
+PASS: every check
