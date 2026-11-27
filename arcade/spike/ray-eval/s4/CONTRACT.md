@@ -42,3 +42,16 @@ made for the unchanged game: once a variant's wraiths behave differently, later 
 5. Every gameplay difference is listed: from the source, and measured (first tick that differs, health over time, outcome of each run,
    wraiths awake and moved per tick).
 Time box: half a session.
+
+## Amendment 1 (after the profile, before any variant's speed was measured)
+The profile shows `SHOOT` as the largest single part of the worst fight tick (13,261 T; up to five `8000 DIV (d + 1)`). One variant added:
+- **S1: `SHOOT` divides only when the result can matter** (meant to leave gameplay identical): nothing is computed for a wraith that is not
+  nearer than the best so far; a wraith within 3 columns of the middle is accepted without dividing (the tolerance is never below 3);
+  otherwise the same division and test. Check 5.2 applies, and for S1 also: its machine run equals the **unchanged** game's interpreter
+  run on every tick (variables of the unchanged game, arrays, sprites, map, pose); check 5.3 for S1 uses a deliberately wrong copy of it.
+No other change that keeps gameplay identical looks able to reach 5,000 T: `MOVEPLAYER`, `PICKUPS`, the key reads and the HUD routines are
+each small, or rare. This is a judgement from the table, not a measurement.
+
+Note on the commits: commit 9d26910's message says it holds this amendment; it does not (the command that was to append it was refused
+and the commit went ahead). Before this amendment was committed, `verify.mjs` (correctness checks only, no speed figures) had been started
+once with S1 in it; it was stopped and none of its output was read.
