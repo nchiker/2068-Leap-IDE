@@ -1,0 +1,279 @@
+run win: 1436 ticks (1420 with the view on, 16 off), 1 view switches, SP min $FEDE (34 bytes of stack), canary $5AA5, 7 s
+run lose: 392 ticks (361 with the view on, 31 off), 3 view switches, SP min $FEDE (34 bytes of stack), canary $5AA5, 2 s
+run idle: 600 ticks (270 with the view on, 330 off), 4 view switches, SP min $FEDC (36 bytes of stack), canary $5AA5, 3 s
+game variables of Vaults (compiler usage): 342 of 2048 bytes, from $E200
+
+per region (R / W seen per phase; "bytes" = bytes with any CPU access in that phase)
+
+range         size  name                                          boot    ray: bytes  noray: bytes
+$4000-57FF   6144  file 1 bitmap                                 RW      RW  6144    RW  6144
+                      ray R: bb_code
+                      ray W: bb_code ray_ram rste rsto video
+                      noray R: sprite
+                      noray W: sprite video
+$5800-5AFF    768  file 1 attributes                             RW      -W   768    -W   768
+                      ray W: mode video
+                      noray W: mode video
+$5B00-5CE1    482  RAY_RAM code: row chain, DDA, billboard tails RW      RW   474    --     0
+                      ray R: ray_ram
+                      ray W: ray rste rsto
+$5CE2-5DF5    276  six generated multiply routines               -W      RW   276    --     0
+                      ray R: ray ray_ram
+                      ray W: ray
+$5DF6-5FFF    522  chunk 2 tail                                  --      --     0    --     0
+$6000-77FF   6144  file 2 bitmap                                 RW      RW  6144    RW  6144
+                      ray R: bb_code
+                      ray W: bb_code ray_ram rste rsto video
+                      noray R: sprite
+                      noray W: sprite video
+$7800-7AFF    768  file 2 attributes                             RW      -W   768    -W   768
+                      ray W: mode video
+                      noray W: mode video
+$7B00-7FFF   1280  chunk 3 tail                                  --      --     0    --     0
+$8000-BFFF  16384  under DOCK chunks 4-5 (game image)            --      --     0    --     0
+$C000-C07F    128  PHASE_OFF                                     RW      --     0    R-     6
+                      noray R: main
+$C080-C0BF     64  RAY_PATM                                      -W      R-    28    --     0
+                      ray R: ray
+$C0C0-C0CF     16  RAY_BLIST                                     --      RW     4    --     0
+                      ray R: ray
+                      ray W: ray
+$C0D0-C0FF     48  after RAY_BLIST                               --      --     0    --     0
+$C100-C2FF    512  RAY_COS                                       -W      R-   296    --     0
+                      ray R: ray
+$C300-C6FF   1024  RAY_RECIP                                     -W      R-   430    --     0
+                      ray R: ray
+$C700-CCFF   1536  RAY_HGT                                       RW      R-   551    --     0
+                      ray R: ray
+$CD00-CD7F    128  RAY_HHR / RAY_PIR                             RW      -W    64    RW    44
+                      ray W: ray
+                      noray R: assets main
+                      noray W: assets
+$CD80-CDFF    128  after RAY_PIR                                 --      --     0    --     0
+$CE00-D0FF    768  CELL_TILE                                     RW      RW   768    RW   768
+                      ray R: text tileops video
+                      ray W: text tileops
+                      noray R: sprite text tileops video
+                      noray W: text tileops
+$D100-D3FF    768  CELL_ATTR                                     RW      RW   768    RW   768
+                      ray R: text tileops video
+                      ray W: text tileops
+                      noray R: text tileops video
+                      noray W: text tileops
+$D400-D45F     96  DIRTY0                                        RW      RW    96    RW    96
+                      ray R: text tileops video
+                      ray W: ray text tileops video
+                      noray R: mode text tileops video
+                      noray W: mode text tileops video
+$D460-D4DF    128  SPR_TAB                                       RW      RW   111    RW   112
+                      ray R: api ray
+                      ray W: api ray
+                      noray R: api main skip
+                      noray W: api
+$D4E0-D4FF     32  T2 free                                       RW      --     0    --     0
+$D500-D55F     96  DIRTY1                                        RW      RW    96    RW    96
+                      ray R: text tileops video
+                      ray W: ray text tileops video
+                      noray R: mode text tileops video
+                      noray W: mode text tileops video
+$D560-D5DF    128  SPR_DRAWN                                     RW      --     0    RW    62
+                      noray R: main mode
+                      noray W: main mode
+$D5E0-D5FF     32  T4 free                                       RW      --     0    --     0
+$D600-D67F    128  TILE_ATTR                                     RW      R-    18    R-    25
+                      ray R: text tileops
+                      noray R: text tileops
+$D680-D6FF    128  AST                                           RW      R-    36    RW    70
+                      ray R: ray
+                      noray R: api assets main mode ray
+                      noray W: assets mode ray
+$D700-D7FF    256  POOL_C                                        RW      --     0    --     0
+$D800-DFFF   2048  GLYPH_TAB                                     RW      R-   432    R-   272
+                      ray R: video
+                      noray R: sprite video
+$E000-E0AF    176  runtime variables                             RW      RW    37    RW    56
+                      ray R: api isr main mode ray sound text tileops video
+                      ray W: isr keys main mode sound text
+                      noray R: api assets isr main mode ray skip sound sprite text video
+                      noray W: api isr keys main mode skip sound sprite text
+$E0B0-E0F7     72  SK_RECT + skip scratch                        RW      --     0    --     0
+$E0F8-E0FB      4  V_BORDER / V_NMAP / V_MAPTAB                  RW      RW     4    RW     4
+                      ray R: tileops
+                      ray W: border
+                      noray R: tileops
+                      noray W: border
+$E0FC-E0FF      4  V_FREE2                                       RW      --     0    --     0
+$E100-E13F     64  BB_TAB                                        RW      RW    64    --     0
+                      ray R: game
+                      ray W: ray
+$E140-E1AD    110  ray pose and render state                     RW      RW    85    --     0
+                      ray R: ray
+                      ray W: ray
+$E1AE-E1BF     18  V4VARS tail                                   RW      --     0    --     0
+$E1C0-E1FF     64  FC_VARS (frame cache scratch)                 RW      --     0    RW    18
+                      noray R: assets
+                      noray W: assets mode
+$E200-E9FF   2048  GAME_VARS                                     RW      RW   327    RW    69
+                      ray R: game
+                      ray W: game
+                      noray R: game
+                      noray W: game
+$EA00-EDFF   1024  MAP_RAM                                       RW      RW  1024    --     0
+                      ray R: ray ray_ram
+                      ray W: ray
+$EE00-EEFF    256  above the map                                 RW      --     0    RW   256
+                      noray R: sprite
+                      noray W: assets
+$EF00-EFFF    256  RAY_BREC                                      RW      RW   224    RW   256
+                      ray R: ray
+                      ray W: ray
+                      noray R: sprite
+                      noray W: assets
+$F000-F1FF    512  below POOL_B                                  RW      --     0    RW   512
+                      noray R: sprite
+                      noray W: assets
+$F200-F6FF   1280  RAY_BCODE                                     -W      RW   250    -W   128
+                      ray R: bb_code
+                      ray W: ray
+                      noray W: assets
+$F700-F77F    128  RAY_DISTL / RAY_DISTH                         --      RW    64    --     0
+                      ray R: ray
+                      ray W: ray
+$F780-FA7F    768  rest of POOL_B                                --      --     0    --     0
+$FA80-FAFF    128  T3 (tile operations)                          RW      RW    31    RW    19
+                      ray R: ray tileops
+                      ray W: game tileops
+                      noray R: tileops
+                      noray W: tileops
+$FB00-FB01      2  stack canary                                  RW      R-     2    R-     2
+                      ray R: main
+                      noray R: main
+$FB02-FEFF   1022  stack                                         RW      RW    36    RW    32
+                      ray R: api border game isr keys mode ray ray_ram rste rsto sound text tileops video
+                      ray W: api game isr main mode ray ray_ram rste rsto sound text tileops video
+                      noray R: api assets border game isr keys main mode ray skip sound sprite text tileops video
+                      noray W: api assets game isr main mode ray sound sprite text tileops video
+$FF00-FF2A     43  music state                                   RW      RW    30    RW    30
+                      ray R: sound
+                      ray W: sound
+                      noray R: sound
+                      noray W: sound
+$FF2B-FFDF    181  above the music state                         --      --     0    --     0
+$FFE0-FFE6      7  hand-off record                               -W      --     0    --     0
+$FFE7-FFFF     25  top of memory                                 --      --     0    --     0
+
+never read or written by the CPU in ANY phase, boot included (ranges >= 16 bytes)
+  $5DF6-$5FFF  522
+  $7B00-$7FFF  1280
+  $C0A0-$C0BF  32
+  $C0C4-$C0FF  60
+  $CD2C-$CD3F  20
+  $CD60-$CDFF  160
+  $F2FA-$F6FF  1030
+  $F720-$F73F  32
+  $F760-$FABF  864
+  $FB02-$FEDB  986
+  $FF2B-$FFDF  181
+  $FFE7-$FFFF  25
+  total in ranges of 16 or more: 5192
+
+never read or written after boot (ray and noray ticks)
+  $5DF6-$5FFF  522
+  $7B00-$7FFF  1280
+  $C000-$C013  20
+  $C01E-$C07F  98
+  $C0A0-$C0BF  32
+  $C0C4-$C0FF  60
+  $C370-$C3FF  144
+  $C54C-$C6FF  436
+  $C9B1-$CCFF  847
+  $CD2C-$CD3F  20
+  $CD60-$CDFF  160
+  $D4DF-$D4FF  33
+  $D5DD-$D5FF  35
+  $D61C-$D67F  100
+  $D6E0-$D81F  320
+  $D85A-$D87F  38
+  $D89C-$D91F  132
+  $D95A-$D97F  38
+  $D99C-$DA1F  132
+  $DA5A-$DA7F  38
+  $DA9C-$DB1F  132
+  $DB5A-$DB7F  38
+  $DB9C-$DC1F  132
+  $DC5A-$DC7F  38
+  $DC9C-$DD1F  132
+  $DD5A-$DD7F  38
+  $DD9C-$DE1F  132
+  $DE5A-$DE7F  38
+  $DE9C-$DF1F  132
+  $DF5A-$DF7F  38
+  $DF9C-$DFFF  100
+  $E03C-$E059  30
+  $E091-$E0F7  103
+  $E1AE-$E1BF  18
+  $E1DB-$E1FF  37
+  $E356-$E9FF  1706
+  $F2FA-$F6FF  1030
+  $F720-$F73F  32
+  $F760-$FABF  864
+  $FB02-$FEDB  986
+  $FF2B-$FFFF  213
+  total in ranges of 16 or more: 10454
+
+never read or written in ray ticks
+  $5DF6-$5FFF  522
+  $7B00-$7FFF  1280
+  $C000-$C07F  128
+  $C0A0-$C0BF  32
+  $C0C4-$C0FF  60
+  $C370-$C3FF  144
+  $C54C-$C6FF  436
+  $C9B1-$CCFF  847
+  $CD20-$CD3F  32
+  $CD60-$CDFF  160
+  $D4DF-$D4FF  33
+  $D560-$D5FF  160
+  $D612-$D67F  110
+  $D6DE-$D81F  322
+  $D85A-$D880  39
+  $D892-$D91F  142
+  $D95A-$D980  39
+  $D992-$DA1F  142
+  $DA5A-$DA80  39
+  $DA92-$DB1F  142
+  $DB5A-$DB80  39
+  $DB92-$DC1F  142
+  $DC5A-$DC80  39
+  $DC92-$DD1F  142
+  $DD5A-$DD80  39
+  $DD92-$DE1F  142
+  $DE5A-$DE80  39
+  $DE92-$DF1F  142
+  $DF5A-$DF80  39
+  $DF92-$DFFF  110
+  $E028-$E060  57
+  $E091-$E0F7  103
+  $E1AE-$E1FF  82
+  $E356-$E9FF  1706
+  $EE00-$EF0F  272
+  $EF90-$EF9F  16
+  $F000-$F1FF  512
+  $F2FA-$F6FF  1030
+  $F720-$F73F  32
+  $F760-$FABF  864
+  $FB02-$FEDB  986
+  $FF2B-$FFFF  213
+  total in ranges of 16 or more: 11555
+
+runtime ROM modules with 2D code: bytes executed (instruction starts) or read as data, per phase
+  sprite  $126C-$1C57  boot: 0 instr, 0 data bytes  |  ray: 0 instr, 0 data bytes  |  noray: 1132 instr, 18 data bytes
+  skip    $1CEE-$1F65  boot: 0 instr, 0 data bytes  |  ray: 0 instr, 0 data bytes  |  noray: 23 instr, 22 data bytes
+  assets  $0C4E-$126B  boot: 453 instr, 0 data bytes  |  ray: 0 instr, 0 data bytes  |  noray: 287 instr, 0 data bytes
+  mode    $3BCD-$3D80  boot: 165 instr, 0 data bytes  |  ray: 101 instr, 0 data bytes  |  noray: 265 instr, 0 data bytes
+
+symbols of sprite / skip / assets executed or read, by phase
+  sprite: BLKR2[noray] blitp1[noray] ENTP1[never] ENT_TAB[noray] ENTP2[never] ENTP3[noray] ENTR2[noray] BLKP3[noray] BLKP2[never] BLKP1[noray] runp1[noray] runp2[never] runp3[noray] runr2[noray] blkp4[never] runp4[never] blkp5[never] runp5[never] blkr3[never] runr3[never] blkr4[never] runr4[never] blitp2[never] blitp3[noray] blitp4[never] blitp5[never] blitr2[noray] blitr3[never] blitr4[never] BLIT_ROM[never] BLIT_PAIR[never] erase_cells[noray] erase_big[never] erase_r3c1[never] erase_r2c1[noray] erase_r1c1[noray] erase_r3c2[noray] erase_r2c2[noray] erase_r1c2[noray] erase_r3c3[noray] erase_r2c3[noray] erase_r1c3[noray] erase_r1c4[never] erase_r1c5[never] erase_b1[never] erase_b2[never] erase_b3[never] erase_b4[never] erase_b5[never]
+  skip: skip_analysis[noray] MASK_TAB[noray] sk_recptr[never] sk_entptr[never] sk_entrect[never] sk_recrect[never] sk_dirty[never]
+  assets: SND_E[never] build_assets[boot] plan_pool[boot+noray] pool_fail[never] pp_asset[boot+noray] pp_slen[boot+noray] pp_miss[never] pp_assign[boot+noray] pool_alloc[boot+noray] read_desc[boot] build_frame[boot+noray] bf_w1[never] bf_w2[boot+noray] bf_w3[never] bf_w4[never] fc_miss[never] prot_bit[never] delta_axis[never]
+  mode: RT_VIEWMODE[boot+ray+noray] vm_switch[boot+ray+noray] vm_pre[ray] vm_attr_view[ray+noray] vm_attr_file[boot+ray+noray] view_has[ray] drawn_dirty[boot+noray]
