@@ -18,7 +18,7 @@ import { HERE } from './tree.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
 const nFrames = +(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : 360), vname = arg('--variant', 's1');
-const t = buildVariant(vname);
+const t = arg('--tree', '') ? { out: arg('--tree', '') } : buildVariant(vname);          // --tree DIR: an already built tree (mcheck.mjs)
 const L = await import(pathToFileURL(join(t.out, 'arcade/spike/ray-eval/e0/lib.mjs')).href), R = L.R, Z = R.Z;
 const E0 = JSON.parse(readFileSync(join(HERE, '../e0/poses.json'), 'utf8')).lists;
 const KEEP = ['a2', 'f2', 'b2', 'c2', 'd2', 'e2', 'h2', 'l2', 'xh', 'xl', 'yh', 'yl', 'sp'];
