@@ -1,0 +1,8 @@
+m16/4: 2024 frames, table check ok
+m16/2: 2024 frames, table check ok
+m32/4: 2024 frames, table check ok
+m32/2: 2024 frames, table check ok
+vaults/4: 2024 frames, table check ok
+vaults/2: 2024 frames, table check ok
+PASS: 12144 frames (variant s1) equal the reference; every table byte equals the reference
+exit 0
