@@ -19,6 +19,14 @@
     ; (no ORG: follows tileops.asm)
 M_RAY_S:
 
+; S1 build switches (variants.mjs turns them off one by one to measure each)
+S1_RECIP        EQU 1           ; the reciprocal table split by byte and indexed by the low byte of w >> 4; a cheaper axis lookup
+RAY_RECL        EQU RAY_RECIP       ; S1_RECIP: low bytes of RECIP[n], n = 128..383, at + (n AND 255)
+RAY_RECH        EQU RAY_RECIP+$100  ;           their high bytes
+RAY_RECLO       EQU RAY_RECIP+$200  ;           RECIP[0..127], words (the billboards' recip_a); RAY_RECIP+$300..$3FF unused
+S1_MUL8         EQU 0           ; the first-step multiply routines get an 8-bit path for deltas below 512 (Doom spike H's path A)
+MULBUF          EQU 2+(S1_MUL8*37)+44   ; bytes per multiply buffer: (m, kind), [the 8-bit part], the 16-bit part
+
 LBL0            EQU $88         ; the lower centre row (window row 48 = screen row 96), byte column 0 of the window: $4888
 LBH0            EQU $48
 UBL0            EQU $68         ; the upper centre row (screen row 95): $4F68
@@ -210,7 +218,7 @@ ray_boot:
     ld a,$FF
     ld (R_QUAD),a               ; the DDA loop is patched for no quadrant yet
     ld hl,RAY_MULXN+1           ; the six multiply buffers hold no routine yet (kind $FF)
-    ld de,46
+    ld de,MULBUF
     ld b,6
 .mb:
     ld (hl),a
@@ -369,11 +377,39 @@ ray_tables:
     pop af
     inc a
     jr nz,.cos
+    IF S1_RECIP
+    ; S1: RECIP[128..383] by the incremental rule as words into RAY_HGT (scratch: the height table is built after), then split by byte
+    ld hl,512
+    ld de,0
+    ld bc,128
+    ld ix,RAY_HGT
+    ld iy,384
+    call inc_div
+    ld hl,RAY_HGT
+    ld de,RAY_RECL+128
+    ld b,0
+.sp:
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    inc d
+    ld a,(hl)
+    ld (de),a
+    dec d
+    inc hl
+    inc e
+    djnz .sp
+    ld hl,65535
+    ld (RAY_RECLO),hl
+    ld (RAY_RECLO+2),hl
+    ld ix,RAY_RECLO+4
+    ELSE
     ; RECIP[n] = min(65535, floor(65536 / n)), n = 0..511: n = 0, 1 -> 65535; n = 2..127 by division; 128..511 by the incremental rule
     ld hl,65535
     ld (RAY_RECIP),hl
     ld (RAY_RECIP+2),hl
     ld ix,RAY_RECIP+4
+    ENDIF
     ld c,2                      ; n
 .rd:
     ld de,0                     ; 65536 / n: the dividend is 1:0000 -> restoring division with a 17-bit dividend, quotient 16 bits; DE = quotient
@@ -403,12 +439,14 @@ ray_tables:
     inc c
     bit 7,c
     jr z,.rd                    ; n = 2..127
+    IF S1_RECIP == 0
     ld hl,512                   ; n = 128: q = 512, rem = 0 (65536 = 512 * 128); then n + 1: rem -= q; while rem < 0: q -= 1, rem += n + 1
     ld de,0
     ld bc,128
     ld ix,RAY_RECIP+2*128
     ld iy,512
     call inc_div
+    ENDIF
     ; HGT[0..32] = 48; HGT[i] = floor(1536 / i) for i = 33..1535 (q = 48, rem = 0 at i = 32)
     ld hl,RAY_HGT
     ld de,RAY_HGT+1
@@ -794,6 +832,7 @@ ray_one:
     ld hl,(R_RDX)
     ld bc,(R_MXN)               ; C = R_MXN, B = R_MXP
     call axis
+    ld (R_T0),a                 ; 1 = x negative (the 8-bit multiply path clobbers A)
     jr c,.xd                    ; done by axis (v = 0, or D >= 65536; the side distance is clamped there)
     or a
     jr nz,.xn
@@ -809,12 +848,12 @@ ray_one:
     jr z,.xd
     ld h,$7F
 .xd:
-    ld (R_T0),a                 ; 1 = x negative
     push de                     ; dx
     push hl                     ; sdx
     ld hl,(R_RDY)
     ld bc,(R_MYN)
     call axis
+    ld c,a                      ; C = 1 when y negative (the multiply routines keep BC)
     jr c,.yd
     or a
     jr nz,.yn
@@ -831,8 +870,7 @@ ray_one:
     ld h,$7F
 .yd:
     ex de,hl                    ; DE = sdy, HL = dy
-    add a,a
-    ld c,a                      ; C = 2 when y negative
+    sla c                       ; C = 2 when y negative
     xor a
     sub l
     ld l,a
@@ -901,6 +939,110 @@ dda_patch:
 ; v is normalised: w = |v| << e in 2048..8191 (|v| above 8191 is read as 8191), R = RECIP[w >> 4], D = R << e (exact).
 ; -> carry clear: DE = D (< 65536), A = 1 when v < 0 else 0 (the caller multiplies: first side distance floor(m D / 256), step min(D, 32767));
 ;    carry set: HL = the first side distance, DE = the step delta, A = the sign (v = 0: 65535 / 32767; D >= 65536).  Clobbers BC, F.
+    IF S1_RECIP
+; RLOOK2: HL = w (2048..6143) -> DE = RECIP[w >> 4] from the split table (n = w >> 4 is 128..383, so its low byte names it: the nibble
+; swap of (L AND $F0) OR (H AND $0F)).  Clobbers AF, HL.
+    MACRO RLOOK2
+        ld a,l
+        xor h
+        and $F0
+        xor h
+        rrca
+        rrca
+        rrca
+        rrca
+        ld l,a
+        ld h,RAY_RECL>>8
+        ld e,(hl)
+        inc h
+        ld d,(hl)
+    ENDM
+; (S1: |v| <= 6143 always: |v| <= |rd| <= 4,731 for a fan of this camera plane; the reference's cap at 8191 is never reached)
+axis:
+    bit 7,h
+    jr z,.pos
+    xor a                       ; |v|
+    sub l
+    ld l,a
+    sbc a,a
+    sub h
+    ld h,a
+    ld b,c                      ; m = frac (0..255; 0 is 0)
+    ld c,1
+    jr .abs
+.pos:
+    ld a,h
+    or l
+    jp z,.zero                  ; v = 0: never steps
+    ld c,0                      ; m = 256 - frac (0 is 256)
+.abs:
+    ld a,h
+    cp 8
+    jr c,.small
+    RLOOK2                      ; |v| >= 2048: D = RECIP[|v| >> 4]
+.d:
+    ld a,c
+    or a                        ; carry clear
+    ret
+.small:
+    cp 4
+    jr nc,.e1
+    cp 2
+    jr nc,.e2
+    or a
+    jr nz,.e3
+    jp .slow                    ; |v| < 256
+.dh:
+    ex de,hl                    ; DE = D
+    ld a,c
+    or a
+    ret
+.e1:
+    add hl,hl
+    RLOOK2
+    ex de,hl
+    add hl,hl
+    jr .dh
+.e2:
+    add hl,hl
+    add hl,hl
+    RLOOK2
+    ex de,hl
+    add hl,hl
+    add hl,hl
+    jr .dh
+.e3:
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    RLOOK2
+    ex de,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    jr .dh
+.zero:
+    ld de,32767
+    ld hl,32767                 ; (S1: the reference's 65535, clamped; this axis never steps)
+    xor a
+    scf
+    ret
+.slow:                          ; |v| = 1..255: e = 4..11
+    ld e,0
+.nl:
+    add hl,hl
+    inc e
+    ld a,h
+    cp 8
+    jr c,.nl
+    ld a,e
+    push af
+    RLOOK2
+    pop af
+    ex de,hl                    ; HL = R
+    ld e,a
+    ld d,a                      ; D = e
+    ELSE
 axis:
     bit 7,h
     jr z,.pos
@@ -977,6 +1119,7 @@ axis:
     jr c,.nl
     RLOOK
     ld d,e                      ; D = e
+    ENDIF
     push hl
 .sh:
     add hl,hl
@@ -984,7 +1127,11 @@ axis:
     dec e
     jr nz,.sh
     pop af                      ; (drop R)
+    IF S1_RECIP
+    jp .dh
+    ELSE
     jp .d
+    ENDIF
 .big:                           ; D = R << e >= 65536 (so e >= 7): step 32767; first distance min(65535, floor(m R 2^e / 256)), m R computed exactly
     ld a,c
     ld (R_T0+1),a               ; the sign
@@ -1093,6 +1240,66 @@ gen_mul:
     inc hl
     jr .end
 .hd:
+    IF S1_MUL8
+    ; S1: the 8-bit part (Doom spike H's path A): LD A,D / CP 2 / JR NC,the 16-bit part / XOR A / for each bit of m from the lowest set one:
+    ; ADD A,E / RRA (bit 1) or SRL A (bit 0) -> A = floor(m E / 256); then HL = A + (D ? m : 0): LD L,A / LD H,D / DEC H / LD H,0 / RET NZ /
+    ; LD A,L / ADD A,m / LD L,A / RET NC / INC H / RET.  Exact for DE < 512 (D = 0 or 1).
+    or a
+    jr z,.h16                   ; m = 0: no 8-bit part
+    push af
+    ld c,a                      ; C = m
+    ld (hl),$7A                 ; LD A,D
+    inc hl
+    ld (hl),$FE                 ; CP 2
+    inc hl
+    ld (hl),2
+    inc hl
+    ld (hl),$30                 ; JR NC,e
+    inc hl
+    push hl                     ; (e, patched below)
+    inc hl
+    ld (hl),$AF                 ; XOR A
+    inc hl
+    ld b,8
+.z8:
+    rra
+    jr c,.o8
+    dec b
+    jr .z8
+.b8:
+    rra
+    jr nc,.s8
+.o8:
+    ld (hl),$83                 ; ADD A,E / RRA
+    inc hl
+    ld (hl),$1F
+    jr .n8
+.s8:
+    ld (hl),$CB                 ; SRL A
+    inc hl
+    ld (hl),$3F
+.n8:
+    inc hl
+    dec b
+    jr nz,.b8
+    ex de,hl
+    ld hl,.tail
+    ld bc,.tail_end-.tail
+    ldir
+    ex de,hl                    ; HL = the 16-bit part
+    pop de
+    ld a,l
+    sub e
+    dec a
+    ld (de),a                   ; the JR NC offset
+    ld de,-5
+    add hl,de                   ; the ADD A,m immediate
+    pop af
+    ld (hl),a
+    ld de,5
+    add hl,de
+.h16:
+    ENDIF
     ld (hl),$21                 ; LD HL,0
     inc hl
     ld (hl),0
@@ -1132,6 +1339,12 @@ gen_mul:
 .end:
     ld (hl),$C9
     ret
+    IF S1_MUL8
+.tail:
+    DB $6F, $62, $25, $26, $00, $C0, $7D, $C6, $00, $6F, $D0, $24, $C9
+.tail_end:
+    ASSERT .tail_end-.tail == 13
+    ENDIF
 
 ; mul8x16: A = m (1..255), DE -> HL = floor(m DE / 256) (exact: the shifted-out bits are dropped after each add).  Clobbers AF.
 mul8x16:
@@ -1547,12 +1760,12 @@ BT_I_K:
 RAY_RAM_END:
     ENT
 RAY_MULXN       EQU RAY_RAM_END ; the six multiply routines (gen_muls / ray_bb; not copied): 2 bytes (m, kind) + at most 3 + 8 x 5 + 1 bytes of code
-RAY_MULXP       EQU RAY_MULXN+46
-RAY_MULYN       EQU RAY_MULXP+46
-RAY_MULYP       EQU RAY_MULYN+46
-RAY_MULC        EQU RAY_MULYP+46  ; (billboards: |cs| and |sn|, ray_bb)
-RAY_MULS        EQU RAY_MULC+46
-RAY_MUL_END     EQU RAY_MULS+46
+RAY_MULXP       EQU RAY_MULXN+MULBUF
+RAY_MULYN       EQU RAY_MULXP+MULBUF
+RAY_MULYP       EQU RAY_MULYN+MULBUF
+RAY_MULC        EQU RAY_MULYP+MULBUF  ; (billboards: |cs| and |sn|, ray_bb)
+RAY_MULS        EQU RAY_MULC+MULBUF
+RAY_MUL_END     EQU RAY_MULS+MULBUF
 RAM_SRC_END:
     ASSERT RAY_MUL_END <= RAY_RAM_LIMIT
 
