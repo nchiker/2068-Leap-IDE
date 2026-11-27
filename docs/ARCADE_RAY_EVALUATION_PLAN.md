@@ -1,0 +1,126 @@
+# Ray engine evaluation plan: what frees memory, adds speed or improves the look, ranked; and a v5 fine-colour ray engine
+
+Written 2026-11-27. Status: PLAN, no experiment run. Inputs: `ARCADE_RAY_BASELINE.md`, `ARCADE_RAY_RUNBOOK.md`,
+`~/Projects/Doom/docs/LEAP_ARCADE_LESSONS.md`. "v5" is a new runtime that casts rays in SCLD mode 2 (8x1 colour).
+
+This plan comes before runbook stages 2 to 5: experiments here are throwaway spikes, and only items that are then accepted get built
+under the runbook's rules (contract, tests, mutants, showcase in an example).
+
+## 1. Rules
+1. Each experiment lives in `arcade/spike/ray-eval/<id>/` and changes a COPY of the runtime. No production file changes.
+2. Its pass limit is written in its folder before the first measurement and is not changed afterwards (the owner may replace it).
+3. Same inputs for all: the E0 pose set, the Vaults win and lose runs, the stage 0 stills.
+4. Every speed or look result must match a JavaScript reference picture bit for bit, or it does not count.
+5. A time box per experiment (half a session unless stated). Running out is a result: "not shown", with what was learned.
+6. A gain predicted from Doom is never entered in the ranking. Only a Leap measurement is.
+
+## 2. What is measured
+| axis | measure | counts as a gain when |
+|---|---|---|
+| Memory | free bytes, separately for runtime ROM (798 now), runtime RAM, cartridge banks | >= 256 B in one of them |
+| Speed | worst and mean `ray_render` on the pose set; Vaults whole tick: 95th, worst play tick, ticks over 234,752 | worst or mean falls by >= 5,000 T |
+| Look | stills sheet; a recorded walk in TSRun; swim (Doom's anchored-error metric) | the owner prefers it in a blind A/B (labels hidden, order mixed) and swim is not worse |
+| Cost (always) | the other two axes, what it removes or restricts, risk (interrupts off, undocumented opcodes, hardware), build effort S / M / L | |
+
+Every item gets all three axes, so a speed gain that costs 600 bytes shows as both.
+
+## 3. E0: measuring tools (first; everything depends on it)
+- Searched worst-pose set for both map sizes, stored as a fixture (runbook stage 1 item 1). Re-record the v4 baseline on it, once.
+- The setup / cast / draw split added to the perf harness (the stage 0 script was not kept).
+- A byte report per module from `runtime.sym` and a RAM map report.
+- A stills + blind A/B page generator, and a port of Doom's `walk-k.mjs` swim metric. First check the metric on two looks whose order is
+  obvious by eye; if it gets them wrong, drop it and rely on the owner.
+- Contention figure: run the v4 baseline under Fuse or ZEsarUX and record how the frame time differs from TSRun. If neither gives a frame
+  time, say so and leave contention unmeasured.
+
+The rest of runbook stage 1 (junk pre-fill, table check, mutants, interrupt tests) improves trust, not these three axes. It is required before
+any experiment's code goes into production, not before the experiment. The Vaults melee bug is likewise a fix, not a ranked item.
+
+## 4. Experiments
+
+### Memory (run first: 798 bytes limits most other items)
+Current ROM use: ray 4,610; sprite 2,540; tileops 1,893; assets 1,566; sound 815; font 768; skip 632; text 591; main 543; mode 436;
+video 393; api 392; other 407. None of Doom's ray suggestions frees Leap memory directly, so M1 to M3 are Leap's own ideas.
+
+| id | experiment | what decides it | known catch |
+|---|---|---|---|
+| M1 | ray-only build without `sprite` + `skip` (up to 3,172 B), chosen by the linker when no scene needs 2D sprites | which routines and tables are truly unused; bytes recovered in a build that boots and passes the ray tests | Vaults' title draws 2D sprites, so Vaults needs them or a new title |
+| M2 | move boot-only code (parts of `assets`, `boot`, ray table building) out of the 16 KB into banked ROM run or copied at scene start | bytes that are boot-only; whether code can run during the copy (the map says banks hold data, never code) | needs a banking contract change |
+| M3 | another size pass on v4 (`ray`, `tileops` first) | bytes found in a time box, speed unchanged | the last pass took about 1.5 KB; expect less |
+| M4 | RAM audit for v4 and v5: every region's user and lifetime | free contiguous blocks, in v4 play and in a mode 2 scene | required input for v5 |
+
+### Speed
+| id | experiment | compare against | note |
+|---|---|---|---|
+| S1 | Doom's exact cast, in Leap's stride-32 map | cast 83,460 mean / 109,136 worst (32x32, 4 px, 16 poses; use the E0 set) | also report bytes, RAM, pixel differences on near-axis rays, IXL/IYL use. Measure with a page-per-row map too only if stride 32 loses most of the gain. 2 sessions |
+| S2 | Doom's two-rays-per-byte wall draw (bitmap only) | draw 38,583 mean (4 px) | 4 px only |
+| S3 | near-billboard options: distance clamp, 8 px grid for near ones | the worst Vaults picture; first measure the largest 32x32 near case | sprites already stop growing at about 1 cell, so the gain may be small |
+| S4 | Vaults logic profile by subsystem, then a chaser cap | PROC FRAME mean 19,436 / 19,190 | game and compiler only, no runtime bytes |
+| S5 | smaller rooms / shorter views | cast T per cell crossed, on Leap | a level design rule, not code |
+| S6 | sound tick cost | worst tick with music + effect | act only if it is a real share of the frame |
+
+### Look (in v4, attribute colour)
+| id | experiment | cost to report |
+|---|---|---|
+| L1 | ceiling / floor bands per attribute row | claimed free per frame: verify, plus bytes |
+| L2 | dark seams where cell or face changes | T in cast and draw, bytes, swim |
+| L3 | mortar lines on walls | the same, plus any interrupts-off window |
+| L4 | billboard art on 2 px units, thicker features | none expected; owner judges |
+| L5 | 2 px columns, possible only if S1 / S2 free enough T | whole tick on 32x32 against the limit |
+
+## 5. v5: fine-colour ray engine, in gated steps
+Starting point: runtime v2 already has a mode 2 picture definition, a JavaScript reference (`fine-model.mjs`) and a flicker classifier
+(`arcade/spike/fine/fine-check.mjs`). Doom has a working 128x96 ray window, copy routines and wall looks. v4 stays as it is: v5 is a
+separate runtime, so it cannot slow or break v4 games. Each step ends with a stop / continue decision by the owner.
+
+**What it must settle**
+- Mode 2 uses both display files, so v4's page flipping goes. A back buffer needs about 4 KB (2 KB bitmap + 2 KB colour).
+- Doom keeps that buffer at `$D100` / `$F100`. In v4 those areas hold cell and glyph tables, the phase pool and other data, near variables,
+  the map and the stack. The unshown attribute areas (`$5800-$5AFF`, `$7800-$7AFF`) are too small alone, `$5B00-$5DF5` holds v4's RAM
+  routines, and `$5B00-$5FFF` / `$7B00-$7FFF` vanish while a bank is mapped.
+- Doom's own gate with 3 billboards and a back buffer (an older engine, 430 poses) was 216,076 T WITHOUT game logic. Adding Vaults' mean logic
+  of about 19,400 T gives about 235,500 T, over the 234,752 limit. This adds unlike measurements and is only a warning: 15 frames/s is not assured.
+- A byte holds two colours: sprites recolour nearby wall pixels (ink bleed). Doom's 2 px mode has one ink per byte, so v5 starts at 4 px only.
+- Doom's best sprite method needs about 7 KB per picture and a new art pipeline.
+
+| step | work | continue only if |
+|---|---|---|
+| V0 | paper design from M4: RAM and ROM map, compiled-game limits, HUD and text in mode 2 (reuse v2's rules), what the language loses | a 4 KB buffer fits and Vaults' variables, map and code still fit; every lost limit is listed and accepted |
+| V1 | walls only: reference picture + Z80 spike with S1's cast, two walls per byte, back buffer + copy; E0 poses | bit exact, and worst walls + copy leaves at least 60,000 T of 234,752 for billboards, logic, HUD and sound |
+| V2 | presentation: straight to screen against back buffer, classified with `fine-check.mjs`, moving camera; under contention in Fuse / ZEsarUX | 0 broken frames apart from split writes and torn frames within the v2 fine contract's limit on TSRun; the contention result is reported |
+| V3 | billboards: first v4-style column scaling with colour; pre-scaled cells only if that misses | worst frame with 3 billboards + measured Vaults logic <= 234,752. If only <= 293,440 (12 frames/s), the owner decides |
+| V4 | look: Doom's backdrop and wall palettes in a Vaults scene, blind A/B against the best v4 look; ink bleed shown in stills and a walk | the owner says it is clearly better than v4 with L1 to L3 |
+
+Then, and only then: a v5 contract, compiler and Studio support, tests, and a showcase game. That is a large project and is not estimated here.
+V0 can start after M4. V1 needs S1. A stop at any step still leaves S1 usable in v4.
+
+## 6. Ranking
+After each experiment add one row: id, memory B (ROM / RAM), speed T (mean / worst), look verdict and swim, costs, risk, effort, ADOPT / REJECT / OPEN.
+1. Reject anything that fails its limit or changes pictures without being asked to.
+2. Three lists: by memory freed, by worst-frame T saved, and by the owner's blind look order.
+3. Overall order: (a) items that free the memory another accepted item needs; (b) gains with no cost on another axis; (c) trades, best gain for
+   effort and bytes first, each decided by the owner; (d) large projects (v5) listed separately.
+4. Re-measure the chosen set TOGETHER: bytes and T do not simply add.
+
+### Predicted order (guesses to be replaced by results; not evidence)
+| axis | predicted, best first | confidence |
+|---|---|---|
+| Memory | M1, M2, M3 | M1 size is measured, how much can be removed is not; low for M2, M3 |
+| Speed | S1, S2, S4, S3 | medium for S1 (old-cast costs match Doom's); low for the rest. S5, S6 unranked |
+| Look in v4 | L1, L2, L4, L3, L5 | low: only the owner can judge |
+
+v5 would probably be the largest look change and carries the largest cost and risk.
+
+## 7. Order of work
+E0 -> M1, M4 (then M3, M2 if bytes are still needed) -> S1 -> L1, L2, L4 -> S2, S4, S3 -> L3, L5 -> V0 to V4 (V0 may run early, beside S1)
+-> ranking and combined re-measure. S5 and S6 only if the rows above show a need.
+
+Parallel work: M3, S4 and L4 touch separate files. Cheap agents run sweeps, pictures and tables from written briefs; the S1 port, the V0 map and
+the review of any surprising result go to the main session or the largest model. Agent results are re-checked from the files.
+
+## 8. Not ranked here
+- No effect on the three axes: save / load, digit glyphs, bot difficulty testing, randomised placement.
+- Already measured and rejected: interpolated rays, fixed-step march, 1 px columns. Not retested.
+- Not built even in Doom: two inks per byte at 64 rays.
+- Straight-line weapon drawing: Vaults has no weapon picture; revisit if a game needs one.
+- Real hardware is untested; all results are emulator results.
