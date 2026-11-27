@@ -62,3 +62,8 @@ byte happens to equal the pose's m takes `gen_mul`'s longer miss path (11 T a ro
 A running game cannot reach that state, because a buffer's kind never changes, so an equal m is always a hit. The cold state is therefore:
 each of the four wall multiply buffers holds m = (the pose's m) XOR $FF and kind $FF; `R_QUAD` = $FF. This is what a previous frame with a
 different fraction leaves. T is then a function of (map, colw, pose) only; check 5.2 (an independent second measurement) tests that.
+
+## Amendment 2 (after the first search run, before the pose set was made): a second pass
+Only 1 or 2 of the 40 climb starts reached the best total or cast value, so a second, independently seeded pass was added: `probe.mjs`, an
+iterated local search (per metric 6 walkers x 25 random kicks, each followed by the same hill climb). "The search" of sections 3 and 4
+includes it. It adds method and poses and changes no limit.
