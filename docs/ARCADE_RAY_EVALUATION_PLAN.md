@@ -58,6 +58,7 @@ video 393; api 392; other 407. None of Doom's ray suggestions frees Leap memory 
 | S4 | Vaults logic profile by subsystem, then a chaser cap | PROC FRAME mean 19,436 / 19,190 | game and compiler only, no runtime bytes |
 | S5 | smaller rooms / shorter views | cast T per cell crossed, on Leap | a level design rule, not code |
 | S6 | sound tick cost | worst tick with music + effect | act only if it is a real share of the frame |
+| S7 | move `RAY_RAM` (DDA loop, row chain, multiply routines; 758 B) out of `$4000-$7FFF` | Fuse worst and mean on the E0 set (E0 contention) | added 2026-11-27. No gain on TSRun. Needs free uncontended RAM: M4 lists pieces of at most 768 B, from source reading, unproven. Competes with v5 for RAM |
 
 ### Look (in v4, attribute colour)
 | id | experiment | cost to report |
@@ -134,7 +135,11 @@ the review of any surprising result go to the main session or the largest model.
 - **E0 look** (`arcade/spike/ray-eval/look/RESULTS.md`): v4 swim 19.45 % (win walk), 16.87 % (lose). Blind spot (agent's report, not re-run):
   screen-fixed 1 or 2 px vertical stripes score 0. So swim is only a "not worse than v4" guard; the blind A/B decides. No billboards in these
   tools yet (needed for L4). The A/B page check in headless Chrome was not re-run.
-- **E0 contention:** not done.
+- **E0 contention** (`contention/report-fuse.txt`; Fuse stage re-run from scratch, same report). Fuse 1.9.1 (the 48K delay pattern on
+  `$4000-$7FFF`; an emulator model, not hardware) passes every calibration limit. v4 walls cost 11 to 14 % more on average and 15 to 19 % more
+  at worst: 32x32 4 px 179,247 -> 213,606 T (21,146 T left in the tick). Mean extra on m32 4 px: 18,942 T stock; 1,739 with only screen writes
+  contended; 16,475 with only `RAY_RAM` contended. ZEsarUX fails a calibration limit (agent's finding from its source: no data-read delay on
+  the TS2068) and is not counted. So ZEsarUX contention figures, Doom's included, may be low.
 - **M1** (`arcade/spike/ray-eval/mem/RESULTS.md`): PASS. Free in one piece 639 -> 5,809 B (+5,170; stage 2). The "798 free" of section 4 includes
   159 B of gaps below `$0100`. Six ray suites pass; Vaults view-on screens and state identical. The title loses its five 2D sprites.
   `m14-runtime-mode` does not pass (it checks the removed phase pool): adopting needs an adapted test, a second published v4 and a linker
