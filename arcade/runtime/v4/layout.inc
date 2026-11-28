@@ -183,6 +183,7 @@ VIEW_H          EQU 96
 VIEW_CX         EQU 8           ; the window's screen cell column
 VIEW_CY         EQU 6           ; its screen cell row
 VIEW_HH         EQU 48          ; half the window height (rows)
+BB_HGT_MAX      EQU 32          ; billboards: the largest half height their SIZE is computed from (walls go to 48): HGT is 32 at about 1.5 cells
 DIV_VIEW        EQU $40
 GAME_VIEWDESC   EQU GAME_BASE+18
 VD_LEN          EQU 10

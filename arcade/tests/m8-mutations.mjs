@@ -86,6 +86,7 @@ const MUTANTS = [
   // ---- billboards ----
   // RETIRED 2026-11-27: 'bb: the 1/4-cell cull at 32' -- the code it changed (CP 64 / RET C, "closer than 1/4 cell") is gone: since the near-billboard
   // fix (contract section 3, "Near billboards") no depth of 1 or more is rejected.  Its successors are the "near:" mutants below.
+  ['cap: no size cap (near billboards grow to hgt 48 again)', [E(BB, '    cp BB_HGT_MAX+1             ;', '    cp 255                      ;')]],
   ['near: the old 1/4-cell cull is back (depths 1..63 not drawn)', [E(BB, '    call bb_dp                  ; HL = dp\n    call mul_p', '    ld a,h\n    or a\n    jr nz,.nc\n    ld a,l\n    cp 64\n    ret c\n.nc:\n    call mul_p')]],
   ['near: tx = 0 is not rejected (a billboard beside or on the viewer is drawn)', [E(BB, '    ret z                       ; tx = 0: beside the viewer or on it', '    nop                         ; tx = 0: beside the viewer or on it')]],
   ['near: the screen position uses the true depth (no clamp before mulP)', [E(BB, '    call bb_dp                  ; HL = dp\n    call mul_p', '    nop\n    nop\n    nop\n    call mul_p')]],
@@ -115,7 +116,7 @@ const MUTANTS = [
   ['bb: the sort compares only the depths\' high bytes', [E(BB, '    ld a,(bc)\n    sub e', '    ld a,(bc)\n    cp a')]],
   ['bb: the list is not sorted (each instance appended)', [E(BB, '    jr nc,.at', '    jr .at')]],
   // the power-of-two heights (hpx by shifts)
-  ['bb: h = 32 draws hgt rows (no doubling)', [E(BB, '    add a,a                     ; h = 32: 2 hgt (<= 96)', '    nop                         ; h = 32: 2 hgt (<= 96)')]],
+  ['bb: h = 32 draws hgt rows (no doubling)', [E(BB, '    add a,a                     ; h = 32: 2 hgt (<= 64)', '    nop                         ; h = 32: 2 hgt (<= 64)')]],
   ['bb: h < 16 shifts one step too few', [E(BB, '    bit 4,b\n    jr nz,.hd', '    bit 3,b\n    jr nz,.hd')]],
   ['bb: h = 48 taken as a power of two', [E(BB, '    ld a,b\n    dec a\n    and b\n', '    ld a,b\n    and $07\n    nop\n')]],
   // EQUIVALENT: AST_H is 1..48 (layout.inc; the compiler's and ray_assets' limit), so the loop never meets h = 0, 64 or 128.
@@ -128,9 +129,11 @@ const MUTANTS = [
   ['bb: the u accumulator starts at 0 (k0 ignored)', [E(BB, '    call mul8x16c\n    ld h,l\n    ld l,c\n    push hl', '    call mul8x16c\n    ld hl,0\n    nop\n    push hl')]],
   ['bb: BB_TAB depth not written', [E(BB, '    ld (hl),e\n    inc l\n    ld (hl),d\n    inc l\n    ld a,(iy+BR_COL)', '    nop\n    inc l\n    ld (hl),d\n    inc l\n    ld a,(iy+BR_COL)')]],
   ['bb: the RAM tail with the fraction does not add the integer step', [E(RA, '    add ix,de\n    exx\n    add ix,de\n    exx\n    dec b', '    add ix,de\n    exx\n    nop\n    nop\n    exx\n    dec b')]],
-  ['layout: the row code buffer 1,024 bytes with the distances right after it (the widest code overwrites them)', [
-    E('layout.inc', 'RAY_BCODE_LEN   EQU $0500', 'RAY_BCODE_LEN   EQU $0400'), E('layout.inc', 'RAY_DISTL       EQU $F700', 'RAY_DISTL       EQU $F600'),
-    E('layout.inc', 'RAY_DISTH       EQU $F740', 'RAY_DISTH       EQU $F640'), E(BB, '    ASSERT RAY_BCODE_LEN >= 64*16+16*3+5 && ', '    ASSERT ')]],
+  // (2026-11-27: with the size cap the widest billboard is 111 pixels (56 columns at 2 px) instead of 166 (64), so a 1,024-byte buffer now holds the widest
+  // code; the mutant's buffer is 768 bytes (the distances must stay page aligned) to keep testing that the row code and the distances after it must not overlap)
+  ['layout: the row code buffer 768 bytes with the distances right after it (the widest code overwrites them)', [
+    E('layout.inc', 'RAY_BCODE_LEN   EQU $0500', 'RAY_BCODE_LEN   EQU $0300'), E('layout.inc', 'RAY_DISTL       EQU $F700', 'RAY_DISTL       EQU $F500'),
+    E('layout.inc', 'RAY_DISTH       EQU $F740', 'RAY_DISTH       EQU $F540'), E(BB, '    ASSERT RAY_BCODE_LEN >= 64*16+16*3+5 && ', '    ASSERT ')]],
   // ---- the routines ----
   // EQUIVALENT: CP 128 instead of CP 129 differs only for a = 128, which the mutant negates: NEG of 128 is 128 (two's complement), the same angle.
   ['EQUIVALENT COSA: a = 128 folds through NEG (the fold uses CP 128)', [E(BB, 'cos_q:\n    cp 129', 'cos_q:\n    cp 128')]],

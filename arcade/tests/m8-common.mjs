@@ -27,12 +27,15 @@ export { s16, u16, Q, COS, SIN, RECIP, HGT, PAT, mulP, stepOf, cosa8, sina8, fxm
 import { s16, HGT, RECIP, mulP, cosa8, sina8, castPos, colMask, VIEW, loadMap, rleEncode, wallAt, setWall, clampPos, castFrame, drawWalls, patsOf, fxmul } from '../../src/tools/raycast-ref.js';
 
 // ---- billboards ---------------------------------------------------------------------------------------------------------------
+/** The size cap: a billboard's drawn size is computed from a half height of at most 32 (the walls' at depth 384, 1.5 cells). */
+export const BB_HGT_MAX = 32;
 /** T(a, c) = sign(a c) floor(|a| |c| / 256). */
 export const tmul = (a, c) => Math.sign(a) * Math.sign(c) * Math.floor(Math.abs(a) * Math.abs(c) / 256);
 /**
  * Project an instance { x, y (unsigned 8.8), asset { h, wb } } for a pose: null when not drawable, else { tx, dp, ty, hgt, hpx, wpx, sxc, L,
  * col, ustep, vstep }.  mapW / mapH bound the positions.  tx is the true depth (wall depth test, draw order); dp = max(tx, 64) is the
- * projection depth (size, screen position, BB_TAB's depth): contract section 3, "Near billboards".
+ * projection depth (size, screen position, BB_TAB's depth): contract section 3, "Near billboards".  hgt (the size, and the floor line the
+ * billboard stands on) is at most BB_HGT_MAX: "The size cap".
  */
 export function projectBB(inst, a, pose, mapW, mapH) {
   if (inst.x > mapW * 256 - 1 || inst.y > mapH * 256 - 1) return null;
@@ -40,7 +43,7 @@ export function projectBB(inst, a, pose, mapW, mapH) {
   const tx = tmul(dx, cs) + tmul(dy, sn);
   if (tx <= 0) return null;
   const dp = Math.max(tx, 64);
-  const hgt = HGT[Math.min(dp >> 3, 1535)], hpx = (a.h * hgt) >> 4;
+  const hgt = Math.min(HGT[Math.min(dp >> 3, 1535)], BB_HGT_MAX), hpx = (a.h * hgt) >> 4;   // the size cap (contract section 3)
   if (hpx === 0) return null;
   const wpx = hpx + (hpx >> 3) + (hpx >> 5);                       // 37/32 hpx: the horizontal / vertical scale of the walls
   const ustep = a.wb * (RECIP[wpx] >> 5), vstep = Math.floor(a.h * RECIP[hpx] / 256);

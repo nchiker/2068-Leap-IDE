@@ -73,7 +73,7 @@ The runtime must stay within DOCK chunks 0-1 (16,384 bytes); report the size.
 
   | Quantity | Depth used |
   |---|---|
-  | size (`hgt`, `hpx`, `wpx`, `ustep`, `vstep`) | `dp` (the same as with `tx`: `HGT` is 48 for every depth up to 263) |
+  | size (`hgt`, `hpx`, `wpx`, `ustep`, `vstep`) | `dp`, with `hgt` capped at 32 ("The size cap" below) |
   | lateral screen position (`q = mulP(dp)`, `off = floor(64 |ty| / q)`, the `off >= 192` reject, `sxc`, `L`, the centre column of `BB_TAB`) | `dp` |
   | `BB_TAB` depth, what `DEPTH()` returns | `dp`, so the depth of a drawn billboard is still never below 64 |
   | the wall depth test (`tx < wall distance` of the ray) | **true `tx`** |
@@ -87,15 +87,24 @@ The runtime must stay within DOCK chunks 0-1 (16,384 bytes); report the size.
   **Visible consequences.**
   * The picture's size and screen position are those of the point (depth 64, lateral `ty`). For `tx < 64` the offset from the middle column
     is therefore only `tx / 64` of what the true bearing would give: the billboard is pulled toward the middle. Example: `tx` 16, `ty` 32 is a
-    bearing of 63 degrees, outside the 60 degree view, yet its centre is drawn at column 119. A 16 x 16 billboard (55 pixels wide) has a
-    column in view up to `|ty|` about 52, a 32 x 32 one (111 wide) up to about 68, whatever `tx` is in 1..63.
+    bearing of 63 degrees, outside the 60 degree view, yet its centre is drawn at column 119. A 16 x 16 billboard (37 pixels wide under the
+    size cap) has a column in view up to `|ty|` about 46, a 32 x 32 one (74 wide) up to about 57, whatever `tx` is in 1..63.
   * No jump at 64: `dp` is continuous. Nearer than 64 with the same `ty` the size and the place stay still (walls and other billboards can
     still change what covers it).
-  * It vanishes in one step when `tx` goes from 1 to 0, from wherever it was drawn (possibly 48 rows high in the middle).
+  * It vanishes in one step when `tx` goes from 1 to 0, from wherever it was drawn (possibly in the middle at its largest size).
   * A billboard **on** the viewer (`dx = dy = 0`), exactly beside it, or so close that both products floor to 0 or cancel, has `tx <= 0`
     and is not drawn (`SEEN` -1). A game that must always show an enemy has to keep it off the viewer.
   * `DEPTH()` is 64 for every drawn billboard nearer than 64, so a game cannot tell them apart by it; the picture still has the nearest on top.
   * A billboard whose centre is outside the view sideways (`off >= 192`, or no column in the view) is not drawn, as at any depth.
+* **The size cap (amendment, 2026-11-27, owner-approved).** A billboard's drawn size is computed from `hgt = min(HGT[dp >> 3], 32)`
+  instead of `HGT[dp >> 3]` (which goes to 48, as for walls). `HGT` is 32 or less from depth 376 (about 1.5 cells): nearer than that a
+  billboard **stops growing** (a 32-pixel asset stays 64 rows high and 74 pixels wide at 4 or 2 px columns; a 16-pixel one 32 rows, 37
+  pixels; the largest, 48 rows of art, 96 rows and 111 pixels, where it was 144 and 166). It also keeps standing on the floor line of that
+  distance: its lowest row is window row 79 (`48 + 32 - 1`), above the foot of a nearer wall. Only the size changes: the screen position
+  (`q = mulP(dp)`, `sxc`, the centre column of `BB_TAB`), `DEPTH()`, the wall test (true `tx`) and the draw order (true `tx`) are as above.
+  Because the picture is narrower, a near billboard far to one side can now have no column in view where it had some before; it is then
+  "not drawn" (`SEEN` -1). Engine-wide for ray games (no setting). Why: a near billboard was by far the most expensive thing in a picture
+  (`arcade/spike/ray-eval/s3/`).
 * **Depth test.** A column is drawn only where the sprite's distance is less than the wall's distance for that ray (compare the distances, or equivalently the `HGT` heights: the sprite column is drawn if its height is greater than the wall's `hh` for that ray; at equal distance the wall wins). Sprites are drawn **after** all walls of the tick, far to near by depth (stable for equal depth, lower instance first).
 * **Pixels.** `bg = (bg AND mask) OR image` per source pixel where the mask bit is the sprite's transparent bit (1 = background shows, as v2/v3 frames). Billboard pixels never write attributes.
 * **`RT_HIT` in ray mode:** instances a, b overlap when `|dx| < Ra + Rb` and `|dy| < Ra + Rb`, with `R = h * 4` (1/256 cells; half the world side), taken from the assets' `h`; hidden instances never hit. (The `hot` box is ignored in ray mode.)

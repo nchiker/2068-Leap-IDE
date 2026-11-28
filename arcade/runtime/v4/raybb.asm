@@ -5,7 +5,8 @@
 ;   T(a, c) = sign(a c) floor(|a| |c| / 256) with cs = (C[a] + 8) >> 4, sn = (C[a + 192] + 8) >> 4:  tx = T(dx, cs) + T(dy, sn) (depth),
 ;   ty = T(dy, cs) - T(dx, sn) (lateral); tx <= 0 (the centre not in front of the viewer): not drawn;
 ;   dp = max(tx, 64), the projection depth (a nearer billboard looks as if it were at 64: contract section 3, "Near billboards");
-;   hgt = HGT[dp >> 3] (= HGT[tx >> 3]: the table is 48 up to depth 263), hpx = (h hgt) >> 4 rows (0: not drawn), wpx = hpx + (hpx >> 3) + (hpx >> 5) pixels (37/32 hpx: the walls' aspect);
+;   hgt = min(HGT[dp >> 3], BB_HGT_MAX) (the code reads HGT[tx >> 3]: the table is 48 up to depth 263): the drawn size stops growing at 32 (depth
+;   about 1.5 cells; contract section 3, "The size cap"), hpx = (h hgt) >> 4 rows (0: not drawn), wpx = hpx + (hpx >> 3) + (hpx >> 5) pixels (37/32 hpx: the walls' aspect);
 ;   q = mulP(dp), off = floor(64 |ty| / q) (>= 192: not drawn), sxc = 64 +- off, L = sxc - (wpx >> 1);
 ;   ustep = wb (RECIP[wpx] >> 5), vstep = floor(h RECIP[hpx] / 256).
 ; Then the drawable ones are sorted far to near (the true depth tx descending, equal tx: lower instance first) and drawn (bb_draw): ray j (centre pixel
@@ -22,7 +23,7 @@ BR_TX           EQU 0           ; word: the TRUE depth tx (8.8, >= 1): the wall 
 BR_L            EQU 2           ; word: the left pixel edge (signed)
 BR_WPX          EQU 4           ; byte: width in pixels
 BR_HPX          EQU 5           ; byte: height in rows
-BR_HGT          EQU 6           ; byte: HGT of the depth
+BR_HGT          EQU 6           ; byte: the drawn half height: min(HGT of the depth, BB_HGT_MAX)
 BR_COL          EQU 7           ; byte: the centre column, clamped to 0..127
 BR_FRAME        EQU 8           ; word: the frame's rows
 BR_WB           EQU 10          ; byte: wb
@@ -340,6 +341,10 @@ bb_project:
     add a,RAY_HGT>>8
     ld h,a
     ld a,(hl)
+    cp BB_HGT_MAX+1             ; the size cap: the drawn size (and with it the floor line it stands on) stops growing at hgt = BB_HGT_MAX
+    jr c,.cap
+    ld a,BB_HGT_MAX
+.cap:
     ld (iy+BR_HGT),a
     ; hpx = (h hgt) >> 4: h a power of two (1..32) by shifts; h = 0, 64, 128 give 0 as the shift-add did ((h << 2) AND $FF = 0); else the shift-add
     ld c,a
@@ -350,7 +355,7 @@ bb_project:
     jr nz,.hg
     bit 5,b
     jr z,.h16
-    add a,a                     ; h = 32: 2 hgt (<= 96)
+    add a,a                     ; h = 32: 2 hgt (<= 64)
     jr .hd
 .h16:
     bit 4,b
@@ -373,7 +378,7 @@ bb_project:
     jr nc,$+3
     add hl,de
     ENDR
-    ld a,l                      ; HL >> 4 (<= 144)
+    ld a,l                      ; HL >> 4 (<= 96)
     rrca
     rrca
     rrca

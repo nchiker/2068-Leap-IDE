@@ -351,7 +351,8 @@ console.log('\n4. Billboards against the reference column scaler');
       if (R.diffCount(exp, got.bitmap) === 0) eqOk++; else eqBad++;
     }
     check(`colw ${colw}: billboards at equal depth (4 pairs at one position each) are drawn in instance order`, eqBad === 0 && eqDrawn > (QUICK ? 30 : 100), `${eqOk} scenes, ${eqDrawn} drawn`);
-    // the widest billboard first: a 32 x 48 one 1.2 cells ahead covers every ray (64 columns at 2 px: the largest generated code), then nearer ones
+    // the widest billboard first: a 48-row one 1.2 cells ahead is 111 pixels wide, the widest the size cap allows (56 columns at 2 px, 28 at 4 px:
+    // the largest generated code; before the cap it was 166 pixels and covered every ray), then nearer ones
     // whose depth test reads the distances right after that code
     {
       const open = new Uint8Array(mw * mh); for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) open[y * mw + x] = x === 0 || y === 0 || x === mw - 1 || y === mh - 1 ? 1 + ((x * 3 + y) & 3) : 0;
@@ -360,7 +361,7 @@ console.log('\n4. Billboards against the reference column scaler');
       let wOk = 0, wBad = 0, cols = 0;
       for (let k = 0; k < 6; k++) {
         const a = k * 43 & 255, pose = { x: 10 * 256 + 17 * k, y: 10 * 256 + 9 * k, a }, cs = R.cosa8(a), sn = R.sina8(a);
-        const place = [[6, 250, 0], [1, 170, -60], [5, 140, 70], [0, 110, 10], [2, 190, 40]];   // [instance, depth, lateral] (instance 6: the 32 x 40 one)
+        const place = [[4, 250, 0], [1, 170, -60], [5, 140, 70], [0, 110, 10], [2, 190, 40]];   // [instance, depth, lateral] (instance 4: the 16 x 48 one)
         model2.insts.forEach((s2, i) => { s2.visible = false; m2.ram[S.SPR_TAB + 8 * i] = 0; });
         for (const [i, d, lat] of place) {
           const x = (pose.x + ((d * cs - lat * sn) >> 8)) & 0xFFFF, y = (pose.y + ((d * sn + lat * cs) >> 8)) & 0xFFFF;
@@ -372,11 +373,11 @@ console.log('\n4. Billboards against the reference column scaler');
         const got = R.renderAt(m2, S, pose, file), exp = gb.slice(), cast = R.castFrame(map2, pose, colw);
         R.drawWalls(exp, cast);
         R.drawBillboards(exp, cast, model2.insts, model2.assets, pose, mw, mh);
-        const p6 = R.projectBB(model2.insts[6], model2.assets[model2.insts[6].asset], pose, mw, mh);
+        const p6 = R.projectBB(model2.insts[4], model2.assets[model2.insts[4].asset], pose, mw, mh);
         if (p6) cols = Math.max(cols, Math.min(128, p6.L + p6.wpx) - Math.max(0, p6.L));
         if (R.diffCount(exp, got.bitmap) === 0) wOk++; else wBad++;
       }
-      check(`colw ${colw}: the widest billboard drawn first (${cols} pixels of 128 wide), nearer ones after it`, wBad === 0 && cols >= 120, `${wOk} scenes`);
+      check(`colw ${colw}: the widest billboard drawn first (${cols} pixels of 128 wide), nearer ones after it`, wBad === 0 && cols === 111, `${wOk} scenes`);
     }
     const q = N / 160;
     check(`colw ${colw}: the scenes exercised every case (drawn, partly hidden, at the edges, culled, outside the map, frame clamp, overlaps)`, drawn > 120 * q && partial > 20 * q && edge > 30 * q && behind > 300 * q && outside > 30 * q && clampF > 20 * q && overl > 10 * q);
@@ -528,6 +529,21 @@ console.log('\n4b. Billboard records and the draw list against the reference pro
       }
       check(`colw ${colw}: near billboards, on the machine alone: at every depth 1..63 the picture and BB_TAB equal those at depth 64 (8 x 8, 16 x 16, 32 x 32; ${n} renders, ${drawn} drawn); every one within 40 of the middle is drawn, DEPTH 64`,
         first === null && centred === centredAll && centredAll > 20 && drawn > n / 3, first ?? `${centred} of ${centredAll} within 40 drawn`);
+    }
+    // (a2) the size cap (contract section 3, "The size cap"), on the machine alone: facing east at the middle, the picture at every depth up to 383 is
+    // the one at depth 64 (hgt held at 32: a 32 x 32 billboard is 64 rows, window rows 16..79); farther away it is smaller.
+    {
+      const pose = { ...base, a: 0 }, k = 3;
+      const walls = (only([]), shot(pose, k));
+      const span = (s) => { const rows = []; for (let y = 0; y < 96; y++) for (let x = 0; x < 16; x++) { const adr = R.rowAddr(R.VIEW.Y0 + y) + R.VIEW.X0 + x; if (s.win[adr] !== walls.win[adr]) { rows.push(y); break; } } return rows.length ? [rows[0], rows[rows.length - 1]] : [-1, -1]; };
+      only([[5, pose.x + 64, pose.y]]);
+      const at64 = shot(pose, k), [t64, b64] = span(at64);
+      let first = null, n = 0;
+      for (const d of [65, 100, 200, 255, 264, 300, 375, 383]) { only([[5, pose.x + d, pose.y]]); const g = shot(pose, k); n++; if (R.diffCount(g.win, at64.win)) first ??= `depth ${d}: ${R.diffCount(g.win, at64.win)} bytes differ from depth 64`; if (bbOf(g, 5)[0] !== d) first ??= `depth ${d}: DEPTH ${bbOf(g, 5)[0]}`; }
+      only([[5, pose.x + 600, pose.y]]);
+      const far = shot(pose, k), [tf, bf] = span(far);
+      check(`colw ${colw}: the size cap on the machine alone: a 32 x 32 billboard at depth 65..383 draws as at depth 64 (window rows ${t64}..${b64}), DEPTH the true one; at 600 it is smaller (rows ${tf}..${bf})`,
+        first === null && n === 8 && t64 >= 16 && b64 <= 79 && b64 >= 72 && bf - tf < b64 - t64 && bf < b64, first ?? '');
     }
     // (b) every direction against the reference: the instance placed at about (depth, lateral) of the camera frame, depths -70..70
     {
