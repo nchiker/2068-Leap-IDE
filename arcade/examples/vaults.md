@@ -90,7 +90,9 @@ corner: walk up to it), open it, and take the **treasure** (the goblet) in the v
 
 ## Measured numbers (TSRun, real v4 runtime build, real frame interrupt, no memory contention)
 
-All **measured** unless it says estimate. The tick is 4 refreshes = 234,752 T-states (15 a second). `node tests/arcade-m8-vaults-perf.mjs [--sweep] [--spikes N]`
+All **measured** unless it says estimate. **These figures predate the ray speed package of 2026-11-27** (faster cast, near billboards capped in size, the wraiths'
+stand-still rule). With it the win run has 2 ticks over budget (the scene switch) instead of 13 and a sweep with all 16 billboards none: the current table is in
+`docs/ARCADE_RUNTIME_API_V4.md`, "As built: the ray speed package". The tick is 4 refreshes = 234,752 T-states (15 a second). `node tests/arcade-m8-vaults-perf.mjs [--sweep] [--spikes N]`
 single-steps the two recorded runs (the win run of 1,436 ticks walks the whole maze, the lose run 394 ticks stands among the wraiths).
 
 | | win run | lose run |
@@ -144,7 +146,8 @@ the win run the player is hurt 8 times instead of 10 (health 60 at the end, was 
 
 1. One colour: a billboard takes the ink of the view and the paper of the cell under it (ceiling black, floor blue). `#` is a lit pixel, `-` a pixel that hides what is behind it and shows the
    cell's paper (eyes, facets), `.` is transparent.
-2. A billboard is **stretched to a square** of side `h / 32` cells (a 16-pixel sprite is half a wall high and half a cell wide): the art is drawn square. Width 16 and height 16, or 8 and 8.
+2. A billboard is **stretched to a square** of side `h / 32` cells (a 16-pixel sprite is half a wall high and half a cell wide): the art is drawn square. Since 2026-11-27 it stops growing nearer than about 1.5 cells
+   (`docs/ARCADE_RAYCASTER_CONTRACT.md` section 3, "The size cap"). Width 16 and height 16, or 8 and 8.
 3. Detail is lost at 4-pixel columns: a wraith 3 cells away is 11 pixels wide (3 columns). Bold shapes and one or two dark holes read best.
 
 ## Tests
