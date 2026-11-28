@@ -1,4 +1,4 @@
-S1 perf: variant s1, poses /home/charlie.day/Projects/Leap-IDE/.claude/worktrees/agent-ad2c3a2cdab72a6a6/arcade/spike/ray-eval/e0/poses.json, 2400 renders per build, cold, TSRun T (interrupts off, no contention); 40 s
+S1 perf: variant s1, poses /home/charlie.day/Projects/Leap-IDE/.claude/worktrees/agent-ad2c3a2cdab72a6a6/arcade/spike/ray-eval/e0/poses.json, 2400 renders per build, cold, TSRun T (interrupts off, no contention); 45 s
 
 | list | colw | v4 worst / mean | S1 worst / mean | change worst / mean | S1 cast worst / mean | v4 cast / ray | S1 cast / ray | S1 setup mean | S1 draw mean | poses S1 slower |
 |---|---|---|---|---|---|---|---|---|---|---|

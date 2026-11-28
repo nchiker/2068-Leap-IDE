@@ -1,0 +1,10 @@
+| build | ray module (ROM, B) | runtime end | ROM free of 16,384 | RAY_RAM used | multiply buffers from |
+|---|---|---|---|---|---|
+| v4 (arcade/build/v4) | 4610 | 15745 | 639 | $5B00-$5DF5 (758 B) | $5CE2 |
+| S1 loop-only | 4614 | 15749 | 635 | $5B00-$5DF2 (755 B) | $5CDF |
+| S1 s1 | 4748 | 15883 | 501 | $5B00-$5DF2 (755 B) | $5CDF |
+| S1 mul8 | 4835 | 15970 | 414 | $5B00-$5ED0 (977 B) | $5CDF |
+
+undocumented instructions in s1/ray.asm (code, not comments): none
+RAM tables: v4 RAY_RECIP $C300-$C6FF (512 words); S1 RAY_RECL $C300, RAY_RECH $C400, RAY_RECLO $C500-$C5FF (RECIP[0..127]); $C600-$C6FF no longer used (256 B).
+Variables: S1 no longer uses R_DX, R_DY, R_SDX (6 B of V4VARS) and adds none.

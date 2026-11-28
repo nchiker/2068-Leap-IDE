@@ -34,8 +34,9 @@ export const MUTANTS = [
   ['ray_one: XOR A before the loop (the sign flag lost)', [['    ld a,0                      ; (keeps the flags)', '    xor a\n    nop                      ; (keeps the flags)']]],
   ['ray_one: IY = sdy instead of sdx', [['    pop bc                      ; BC = -dy\n    pop hl                      ; sdx\n    push hl\n    pop iy', '    pop bc                      ; BC = -dy\n    pop hl                      ; sdx\n    push de\n    pop iy']]],
   // the lookup and the tables
-  ['RLOOK2: mask $F0 -> $F8', [['        xor h\n        and $F0\n        xor h', '        xor h\n        and $F8\n        xor h']]],
-  ['RLOOK2: high table page +1 missing (INC H -> NOP)', [['        ld e,(hl)\n        inc h\n        ld d,(hl)\n    ENDM', '        ld e,(hl)\n        nop\n        ld d,(hl)\n    ENDM']]],
+  ['RLOOK2: mask $F0 -> $F8', [['    MACRO RLOOK2\n        ld a,l\n        xor h\n        and $F0\n', '    MACRO RLOOK2\n        ld a,l\n        xor h\n        and $F8\n']]],
+  ['RLOOK2: high table page +1 missing (INC H -> NOP)', [['        ld e,(hl)\n        inc h\n        ld d,(hl)\n    ENDM\n; (S1:', '        ld e,(hl)\n        nop\n        ld d,(hl)\n    ENDM\n; (S1:']]],
+  ['fast: RLOOKF mask $F0 -> $F8 (re-targeted after RLOOKF duplicated RLOOK2\'s text)', [['    MACRO RLOOKF\n        ld a,l\n        xor h\n        and $F0\n', '    MACRO RLOOKF\n        ld a,l\n        xor h\n        and $F8\n']]],
   ['axis .e1: D not doubled', [['.e1:\n    add hl,hl\n    RLOOK2\n    ex de,hl\n    add hl,hl\n    jr .dh', '.e1:\n    add hl,hl\n    RLOOK2\n    ex de,hl\n    nop\n    jr .dh']]],
   ['axis .slow: e lost (LD D,A -> LD D,0)', [['    ld e,a\n    ld d,a                      ; D = e\n    ELSE', '    ld e,a\n    ld d,0                      ; D = e\n    ELSE']]],
   ['table: the split starts one entry late (RAY_RECL+128 -> +129)', [['    ld de,RAY_RECL+128', '    ld de,RAY_RECL+129']]],
