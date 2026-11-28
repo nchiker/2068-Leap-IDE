@@ -1,0 +1,46 @@
+| none (the unchanged S1 build) | missed | - | no check failed |
+| seeded: the y step does not carry into H (JR C,dda_yc -> JR dda_yt) | caught | E0 set | m16/4 pose 1: bitmap: 172 bytes differ, first at +2128: machine 10, reference 0 |
+| DDA: sdx not tracked on x steps (ADD IY,DE removed) | caught | E0 set | m16/4 pose 0: bitmap: 1133 bytes differ, first at +200: machine 160, reference 0 |
+| DDA: x block continues on carry (JP NC,dda_x -> JP C) | caught | E0 set | m16/4 pose 0: bitmap: 32 bytes differ, first at +2158: machine 8, reference 0 |
+| DDA: y block continues on no carry (JP C,dda_y -> JP NC) | caught | E0 set | m16/4 pose 0: bitmap: 1 bytes differ, first at +3214: machine 0, reference 255 |
+| DDA: entry by the other sign (JP M -> JP P) | caught | E0 set | m16/4 pose 0: bitmap: 798 bytes differ, first at +205: machine 224, reference 0 |
+| DDA: y step subtracts dx (ADD IX,BC -> ADD IX,DE) | caught | E0 set | m16/4 pose 1: bitmap: 112 bytes differ, first at +2159: machine 204, reference 170 |
+| DDA: x step adds -dy (ADD IX,DE -> ADD IX,BC) | caught | E0 set | m16/4 pose 0: bitmap: 712 bytes differ, first at +205: machine 128, reference 0 |
+| DDA: x step order swapped (carry from ADD IY) | caught | E0 set | m16/4 pose 0: bitmap: 799 bytes differ, first at +212: machine 0, reference 136 |
+| DDA: x cell test with AND (HL) (never a hit) | caught | E0 set | m16/4 pose 0: bitmap: 212 bytes differ, first at +214: machine 128, reference 142 |
+| DDA: the end of the x block skips the y pointer step (JP dda_y -> JP dda_yt) | caught | E0 set | m16/4 pose 0: bitmap: 799 bytes differ, first at +212: machine 0, reference 136 |
+| DDA: page carry on the wrong flag (JR C,dda_yc -> JR NC) | caught | E0 set | m16/4 pose 0: bitmap: 896 bytes differ, first at +212: machine 0, reference 136 |
+| dda_patch: x negative steps +1 (DEC L -> INC L) | caught | E0 set | m16/4 pose 3: bitmap: 210 bytes differ, first at +2131: machine 0, reference 12 |
+| dda_patch: y negative carries up (DEC H -> INC H) | caught | E0 set | m16/4 pose 4: bitmap: 16 bytes differ, first at +2188: machine 170, reference 175 |
+| HITX: perp from IX instead of IY | caught | E0 set | m16/4 pose 0: bitmap: 200 bytes differ, first at +214: machine 128, reference 142 |
+| HITY: sdy = sdx + diff (SBC -> ADD) | caught | E0 set | m16/4 pose 0: bitmap: 416 bytes differ, first at +212: machine 0, reference 136 |
+| HITY: OR A before SBC removed (equivalent? the carry is 0 after the loop's OR A) | missed | - | no check failed |
+| HITY: side reported as x (LD C,1 -> LD C,0) | caught | E0 set | m16/4 pose 0: bitmap: 794 bytes differ, first at +212: machine 238, reference 136 |
+| ray_one: x clamp to $FFxx (LD H,$7F -> LD H,$FF) | caught | E0 set | m16/4 pose 41: bitmap: 6 bytes differ, first at +2192: machine 143, reference 138 |
+| ray_one: y clamp removed | caught | E0 set | m16/4 pose 29: bitmap: 96 bytes differ, first at +208: machine 174, reference 160 |
+| axis .zero: the reference's 65535 unclamped | caught | E0 set | m16/4 pose 0: bitmap: 96 bytes differ, first at +205: machine 224, reference 0 |
+| axis .bdone: the clamp removed | caught | E0 set | m16/4 pose 12: bitmap: 96 bytes differ, first at +211: machine 14, reference 0 |
+| ray_one: -dy computed as -(dy) with the high byte added (SUB H -> ADD A,H) | caught | E0 set | m16/4 pose 1: bitmap: 112 bytes differ, first at +2159: machine 204, reference 170 |
+| ray_one: the y sign lost from the quadrant (SLA C -> NOP NOP) | caught | E0 set | m16/4 pose 0: bitmap: 480 bytes differ, first at +200: machine 255, reference 0 |
+| ray_one: the x sign stored in the wrong byte | caught | E0 set | m16/4 pose 3: bitmap: 172 bytes differ, first at +2131: machine 0, reference 12 |
+| ray_one: XOR A before the loop (the sign flag lost) | caught | E0 set | m16/4 pose 0: bitmap: 702 bytes differ, first at +205: machine 224, reference 0 |
+| ray_one: IY = sdy instead of sdx | caught | E0 set | m16/4 pose 0: bitmap: 260 bytes differ, first at +212: machine 0, reference 136 |
+| RLOOK2: mask $F0 -> $F8 | refused | build | patch of mut25-53177: ray.asm: the old text occurs 2 times:         xor h         and $F0 |
+| RLOOK2: high table page +1 missing (INC H -> NOP) | refused | build | patch of mut26-53184: ray.asm: the old text occurs 2 times:         ld e,(hl)         inc h |
+| axis .e1: D not doubled | caught | E0 set | m16/4 pose 0: bitmap: 408 bytes differ, first at +200: machine 170, reference 0 |
+| axis .slow: e lost (LD D,A -> LD D,0) | caught | E0 set | m16/4 pose 386: bitmap: 64 bytes differ, first at +1261: machine 240, reference 0 |
+| table: the split starts one entry late (RAY_RECL+128 -> +129) | caught | table check | m16/4: 217 bytes |
+| table: n = 383 not built (LD IY,384 -> 383; an entry no ray reads) | caught | table check | m16/4: 1 bytes |
+| fast: v = -2048 decoded as e = 0 (CP $10 -> CP $11, the first draft's bug) | caught | E0 set | m16/4 pose 3: bitmap: 82 bytes differ, first at +246: machine 238, reference 0 |
+| fast: x negative reported positive (LD A,1 -> LD A,0) | caught | E0 set | m16/4 pose 3: bitmap: 38 bytes differ, first at +2135: machine 0, reference 136 |
+| fast: y positive with the negative multiplier | caught | E0 set | m16/4 pose 13: bitmap: 138 bytes differ, first at +1778: machine 224, reference 0 |
+| fast: y positive reported negative (LD C,0 -> LD C,1) | caught | E0 set | m16/4 pose 0: bitmap: 384 bytes differ, first at +212: machine 138, reference 136 |
+| fast: |v| of a negative x wrong in the high byte (SUB H -> ADD A,H) | caught | E0 set | m16/4 pose 3: bitmap: 80 bytes differ, first at +247: machine 14, reference 0 |
+
+mutants: 36, caught 33, missed 1, refused (did not build) 2, errors 0
+the unchanged build passes every check; the seeded fault is caught
+exit 0
+--- after the batch: the two refused mutants re-targeted to RLOOK2's own text (RLOOKF duplicated it), plus one on RLOOKF; run singly with node mcheck.mjs 25 / 26 / 27:
+{"name":"RLOOK2: mask $F0 -> $F8","status":"caught","by":"E0 set","detail":"m16/4 pose 0: bitmap: 277 bytes differ, first at +200: machine 170, reference 0"}
+{"name":"RLOOK2: high table page +1 missing (INC H -> NOP)","status":"caught","by":"E0 set","detail":"m16/4 pose 0: bitmap: 575 bytes differ, first at +212: machine 8, reference 136"}
+{"name":"fast: RLOOKF mask $F0 -> $F8 (re-targeted after RLOOKF duplicated RLOOK2's text)","status":"caught","by":"E0 set","detail":"m16/4 pose 0: bitmap: 206 bytes differ, first at +213: machine 238, reference 136"}

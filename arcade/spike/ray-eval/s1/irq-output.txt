@@ -1,0 +1,15 @@
+S1 interrupt injection (variant s1): 360 frames, 40679 interrupts (4824 inside the DDA loop, 16306 in RAY_RAM code), sound tick active in 179 frames
+PASS: pictures and ray arrays exact; IX, IY, the alternate set and SP kept; every ISR returned; V_FRAMES counted every interrupt
+exit 0
+--- self-test --fault ix (must FAIL):
+S1 interrupt injection (variant s1): 60 frames, 6789 interrupts (873 inside the DDA loop, 2763 in RAY_RAM code), sound tick active in 32 frames
+FAIL: 36 failures
+--- self-test --fault iy (must FAIL):
+S1 interrupt injection (variant s1): 60 frames, 6789 interrupts (880 inside the DDA loop, 2772 in RAY_RAM code), sound tick active in 32 frames
+FAIL: 60 failures
+--- self-test --fault a (must FAIL):
+S1 interrupt injection (variant s1): 60 frames, 6870 interrupts (904 inside the DDA loop, 2795 in RAY_RAM code), sound tick active in 31 frames
+FAIL: 26 failures
+--- self-test --fault flags (must FAIL):
+S1 interrupt injection (variant s1): 60 frames, 6796 interrupts (848 inside the DDA loop, 2725 in RAY_RAM code), sound tick active in 32 frames
+FAIL: 14 failures
