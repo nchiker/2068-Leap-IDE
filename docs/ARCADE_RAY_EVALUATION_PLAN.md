@@ -175,3 +175,10 @@ the review of any surprising result go to the main session or the largest model.
 - **Owner decision 2026-11-27 (S1b):** pictures may change by what Doom's reciprocal rule changes (the S1 agent measured 1.38 % of rays on its
   model sweep, 8.6 % of ray distances) if that makes the cast faster. This replaces "same pictures as v4" for that rule only. The speed gain
   over S1 is NOT yet measured; S1's note says its inline decode already recovers most of what Doom's direct lookup would save.
+- **E0 review** (`e0-review/REVIEW.md`; Opus; stopped early at the owner's request; not re-run): no flaw found in the harness. Only the three
+  2 px lists were re-searched: nothing above the recorded worst total or cast (one draw pose +23 T). Good enough for rough before / after
+  figures; for a different cast expect the set's worst to be about 0.1 to 1.3 % low.
+- **Owner 2026-11-27: less testing.** Function first; changes that play well are fine. Build in one pass with one check at the end. This
+  replaces sections 1, 4 and 6 where they ask for more. Opus's recommended package (estimates marked in the S1 recommendation, not in this
+  file): S1, the near-sprite size cap, the DDA loop and multiply routines in uncontended RAM; Doom's reciprocal rule left out. Awaiting the
+  owner's go and cap choice. Catch for step 3: `$CD80-$CDFF` is part of `NV_POOL_A` (2D sprites with the view off).
