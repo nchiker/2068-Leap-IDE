@@ -18,14 +18,14 @@ const rt = R.runtime(), S = rt.syms;
 console.log('Runtime v4: memory map and write confinement\n');
 
 // ---- 1. the map --------------------------------------------------------------------------------------------------------------
-const RAM_CODE_LEN = S.RAY_RAM_END - S.RAY_RAM;
+const RAM_CODE_LEN = S.RAY_RAM_END - S.RAY_RAM, FAST_CODE_LEN = S.DDA_END - S.DDA, CHAIN_LEN = S.CHAIN_END + 1 - S.CHAIN;
 const regions = [
   ['RAY_PATM', S.RAY_PATM, 64], ['RAY_BLIST', S.RAY_BLIST, 16], ['RAY_COS', S.RAY_COS, 512], ['RAY_RECIP', S.RAY_RECIP, S.RAY_RECIP_LEN], ['RAY_HGT', S.RAY_HGT, 1536],
   ['RAY_HHR', S.RAY_HHR, 64], ['RAY_PIR', S.RAY_PIR, 64], ['CELL_TILE..GLYPH_TAB end', S.CELL_TILE, 0xE000 - S.CELL_TILE],
   ['VARS', 0xE000, 0x100], ['BB_TAB', S.BB_TAB, 64], ['V4VARS (pose, render state)', S.RV_X, S.R4_END - S.RV_X], ['FC_VARS (non-ray)', 0xE1C0, 0x40],
   ['GAME_VARS', S.GAME_VARS_BASE, 0x800], ['MAP_RAM', S.MAP_RAM, 1024], ['RAY_BREC', S.RAY_BREC, 256], ['RAY_BCODE', S.RAY_BCODE, S.RAY_BCODE_LEN],
   ['RAY_DISTL', S.RAY_DISTL, 64], ['RAY_DISTH', S.RAY_DISTH, 64], ['T3 (RT_ARGS)', S.T3, 0x80], ['stack', S.STACK_CANARY, 0x400],
-  ['RAM routines', S.RAY_RAM, S.RAY_MUL_END - S.RAY_RAM],
+  ['RAM routines', S.RAY_RAM, S.RAY_MUL_END - S.RAY_RAM], ['uncontended RAM routines (RAY_FAST)', S.RAY_FAST, S.RAY_FAST_LEN],
 ];
 {
   console.log('1. The map of ray mode');
@@ -37,8 +37,8 @@ const regions = [
   check(`${regions.length} regions, no overlap`, !overlap, overlap ?? '');
   check('the ray tables lie in the former POOL_A ($C080-$CDFF), the billboard rows and distances in POOL_B ($F200-$FA7F), the records in WORLD_RAM after the map',
     S.RAY_PATM >= 0xC080 && S.RAY_PIR + 64 <= 0xCE00 && S.RAY_BCODE >= 0xF200 && S.RAY_DISTH + 64 <= 0xFA80 && S.RAY_BREC >= S.MAP_RAM + 0x400 && S.RAY_BREC + 0x100 <= 0xF200);
-  check(`the RAM routines: ${RAM_CODE_LEN} bytes copied to $5B00 (the chain ${S.DDA - S.CHAIN}, the DDA ${S.RAY_RAM_END - S.DDA}) + 6 generated multiplies to ${hex(S.RAY_MUL_END)} (below $6000)`,
-    S.RAY_RAM === 0x5B00 && S.RAY_MUL_END <= 0x6000 && S.CHAIN === 0x5B00);
+  check(`the RAM routines: ${RAM_CODE_LEN} bytes copied to $5B00 (the chain ${CHAIN_LEN}, the row tails ${RAM_CODE_LEN - CHAIN_LEN}) + 2 generated multiplies to ${hex(S.RAY_MUL_END)} (below $6000); the DDA loop (${FAST_CODE_LEN} bytes) + 4 generated multiplies at ${hex(S.RAY_FAST)}..${hex(S.RAY_FAST_END - 1)}`,
+    S.RAY_RAM === 0x5B00 && S.RAY_MUL_END <= 0x6000 && S.CHAIN === 0x5B00 && S.DDA === S.RAY_FAST && S.RAY_FAST_END <= S.RAY_FAST + S.RAY_FAST_LEN);
 }
 
 // ---- the games ---------------------------------------------------------------------------------------------------------------
@@ -73,7 +73,7 @@ const FREE = [['T2', S.T2_FREE, S.T2_FREE_LEN], ['T4', S.T4_FREE, S.T4_FREE_LEN]
   ['FC_VARS (unused in ray mode)', 0xE1C0, 0x40], ['WORLD_RAM after the map', S.MAP_RAM + 0x400, S.RAY_BREC - S.MAP_RAM - 0x400], ['WORLD_RAM after BREC', S.RAY_BREC + 0x100, 0xF200 - S.RAY_BREC - 0x100],
   ['POOL_B after the distances', S.RAY_DISTH + 64, 0xFA80 - S.RAY_DISTH - 64], ['POOL_A: $C0D0-$C0FF', S.RAY_BLIST + 16, 0xC100 - S.RAY_BLIST - 16],
   ['POOL_A: $CD80-$CDFF', S.RAY_PIR + 64, 0xCE00 - S.RAY_PIR - 64], ['POOL_C', S.POOL_C, S.POOL_C_LEN], ['PHASE_OFF', S.PHASE_OFF, S.PHASE_OFF_LEN],
-  ['$5B00 tail', S.RAY_MUL_END, 0x6000 - S.RAY_MUL_END], ['after the reciprocals ($C600-$C6FF)', S.RAY_RECIP + S.RAY_RECIP_LEN, S.RAY_HGT - S.RAY_RECIP - S.RAY_RECIP_LEN], ['$7B00-$7FFF', 0x7B00, 0x500]];
+  ['$5B00 tail', S.RAY_MUL_END, 0x6000 - S.RAY_MUL_END], ['after the cast\'s code ($C6xx tail)', S.RAY_FAST_END, S.RAY_FAST + S.RAY_FAST_LEN - S.RAY_FAST_END], ['$7B00-$7FFF', 0x7B00, 0x500]];
 const inR = (a, from, len) => a >= from && a < from + len;
 
 function runTracked(colw, seed, nticks) {
@@ -86,7 +86,8 @@ function runTracked(colw, seed, nticks) {
   for (const [, a, l] of FREE) for (let i = 0; i < l; i++) m.ram[a + i] = 0xA5 ^ (i & 0x3F);
   const free0 = FREE.map(([, a, l]) => m.ram.slice(a, a + l));
   const tables0 = { cos: m.ram.slice(S.RAY_COS, S.RAY_COS + 512), rec: m.ram.slice(S.RAY_RECIP, S.RAY_RECIP + S.RAY_RECIP_LEN), hgt: m.ram.slice(S.RAY_HGT, S.RAY_HGT + 1536), pat: m.ram.slice(S.RAY_PATM, S.RAY_PATM + 64) };
-  const code0 = m.ram.slice(S.RAY_RAM, S.RAY_RAM_END);
+  const code0 = m.ram.slice(S.RAY_RAM, S.RAY_RAM_END), fast0 = m.ram.slice(S.DDA, S.DDA_END);
+  const quadPatch = new Set([S.DDA_XOP, S.DDA_YOP, S.DDA_YC]);   // (rewritten per quadrant)
   const unitFirst = new Set(Array.from({ length: 48 }, (_, d) => S.CHAIN + 5 * d + 20 * Math.floor(d / 8)));   // (UNIT_TAB is in the ROM)
   const ddaPatch = new Set([S.DDA_XOP, S.DDA_YOP, S.DDA_YC,   // the DDA's step opcodes (patched per quadrant; the deltas are registers),
     S.BT_FI_K + 1, S.BT_FI_F + 1, S.BT_F_K + 1, S.BT_F_F + 1, S.BT_I_K + 1]);                                                 // the billboard row tails' K and fraction
@@ -101,7 +102,7 @@ function runTracked(colw, seed, nticks) {
     const ok = inR(a, hfile, 0x1B00) || inR(a, S.CELL_TILE, 0x600) || inR(a, S.DIRTY0, 0x60) || inR(a, S.DIRTY1, 0x60) || inR(a, 0xE000, 0xFC) ||
       inR(a, S.BB_TAB, S.R4_END - S.BB_TAB) || inR(a, S.GAME_VARS_BASE, 0x800) || inR(a, S.T3, 0x80) || inR(a, S.STACK_LIMIT, S.STACK_TOP - S.STACK_LIMIT) ||
       inR(a, S.RAY_HHR, 0x80) || inR(a, S.RAY_BLIST, 16) || inR(a, S.RAY_BREC, 0x100) || inR(a, S.RAY_BCODE, S.RAY_BCODE_LEN) || inR(a, S.RAY_DISTL, 0x80) ||
-      unitFirst.has(a) || ddaPatch.has(a) || inR(a, S.RAY_MULXN, S.RAY_MUL_END - S.RAY_MULXN) || (inR(a, S.SPR_TAB, 0x80)) || inR(a, 0xE070, 0x10);
+      unitFirst.has(a) || ddaPatch.has(a) || inR(a, S.RAY_MULXN, S.RAY_FAST_END - S.RAY_MULXN) || inR(a, S.RAY_MULC, S.RAY_MUL_END - S.RAY_MULC) || (inR(a, S.SPR_TAB, 0x80)) || inR(a, 0xE070, 0x10);
     if (inR(a, S.MAP_RAM, 0x400)) { mapWrites++; if (cpu.pc < S.RT_SETWALL || cpu.pc > S.show_ray) mapBad++; }
     else if (inR(a, S.RAY_DISTL, 0x80) || inR(a, S.RAY_HHR, 0x80)) { if (cpu.pc < S.hit_c || cpu.pc >= S.rw_column) { const k = 'ray arrays written at ' + hex(cpu.pc); viol.set(k, (viol.get(k) ?? 0) + 1); } }
     else if (inR(a, S.RAY_BCODE, S.RAY_BCODE_LEN)) { if (cpu.pc < S.bb_draw || cpu.pc >= S.bb_xc) { const k = 'row code written at ' + hex(cpu.pc); viol.set(k, (viol.get(k) ?? 0) + 1); } }
@@ -121,8 +122,9 @@ function runTracked(colw, seed, nticks) {
         for (const o of script[n] ?? []) model.apply(o);
         ticks = n + 1;
         for (let i = 0; i < 1024; i++) if (m.ram[S.MAP_RAM + i] !== model.map[i]) { mapCellsBad++; break; }
-        const code = m.ram.slice(S.RAY_RAM, S.CHAIN + (S.DDA - S.CHAIN));
+        const code = m.ram.slice(S.RAY_RAM, S.RAY_RAM + CHAIN_LEN);
         for (let i = 0; i < code.length; i++) if (code[i] !== code0[i]) { chainBad++; break; }
+        for (let a = S.DDA; a < S.DDA_END; a++) if (!quadPatch.has(a) && m.ram[a] !== fast0[a - S.DDA]) { chainBad++; break; }
       }
       if (cpu.pc === S.WORK_END) rSp = null;
       Z.runZ80(cpu, m.bus, 1, m);
@@ -144,7 +146,7 @@ for (const [colw, seed] of (QUICK ? [[4, 1], [2, 2]] : [[4, 1], [2, 2], [4, 3], 
   check(`${label}: every write of ${res.ticks} ticks (${res.writes}) lands in the allowed regions`, res.viol.size === 0 && res.ticks >= nt, res.viol.size ? [...res.viol].slice(0, 6).join(' ') : '');
   check(`${label}: the free areas (poisoned: T2, T4, $E0FC, V4VARS tail, FC_VARS, WORLD_RAM gaps, POOL_A / B / C gaps, PHASE_OFF, $5B00 / $7B00 tails) unchanged`, res.freeBad.length === 0, res.freeBad.join(', '));
   check(`${label}: the map is written only by RT_SETWALL (${res.mapWrites} writes) and equals the model after every tick`, res.mapBad === 0 && res.mapCellsBad === 0);
-  check(`${label}: the tables are unchanged, the chain equals its ROM image after every tick (every RST patch restored)`, res.tablesOk && res.chainBad === 0);
+  check(`${label}: the tables are unchanged, the chain equals its ROM image after every tick (every RST patch restored), the DDA loop too (but its quadrant opcodes)`, res.tablesOk && res.chainBad === 0);
   deepest = Math.max(deepest, res.rDepth);
   check(`${label}: stack: canary intact, SP never below ${hex(S.STACK_LIMIT)}`, res.canary === 0x5AA5 && res.spMin >= S.STACK_LIMIT, `SP min ${hex(res.spMin)}`);
 }

@@ -35,9 +35,10 @@ console.log('1. runtime.json, size, memory map');
     Y.RT_CAMERA === undefined && Y.RT_TILEHIT === undefined && Y.RT_PRINTS !== undefined && Y.RT_STICK !== undefined, routines.filter((k) => Y[k] === undefined && K[k] === undefined).join(','));
   const used = rt.usage.per[0] + rt.usage.per[1];
   check(`the runtime fits DOCK chunks 0-1: ${used} of 16,384 bytes (ray module ${rt.usage.mods.find((m) => m.name === 'ray').size} bytes)`, S.RT_END <= 0x4000 && used <= 16384);
-  check('memory map: tables in the former pool A ($C080-$CDFF), BREC in WORLD_RAM after the map, DIST in POOL_B, the RAM routines in $5B00-$5FFF, V4VARS below $E1C0',
+  check('memory map: tables in the former pool A ($C080-$CDFF), BREC in WORLD_RAM after the map, DIST in POOL_B, the RAM routines in $5B00-$5FFF, the DDA loop and the cast\'s multiplies uncontended below the NOVIEW pool, V4VARS below $E1C0',
     S.RAY_PATM >= 0xC080 && S.RAY_HHR + 0x80 <= 0xCE00 && S.RAY_HGT + 1536 <= S.RAY_HHR && S.RAY_BREC >= S.MAP_RAM + 0x400 && S.RAY_BREC + 0x100 <= 0xF200 &&
-    S.RAY_DISTL >= 0xF200 && S.RAY_BCODE + S.RAY_BCODE_LEN <= S.RAY_DISTL && S.RAY_RAM === 0x5B00 && S.RAY_MUL_END <= 0x6000 && S.R4_END <= 0xE1C0);
+    S.RAY_DISTL >= 0xF200 && S.RAY_BCODE + S.RAY_BCODE_LEN <= S.RAY_DISTL && S.RAY_RAM === 0x5B00 && S.RAY_MUL_END <= 0x6000 && S.R4_END <= 0xE1C0 &&
+    S.DDA === S.RAY_FAST && S.RAY_FAST >= 0xC000 && S.RAY_FAST_END <= S.RAY_FAST + S.RAY_FAST_LEN && S.RAY_FAST + S.RAY_FAST_LEN <= S.NV_POOL_A);
 }
 
 // ==================================================================================================================

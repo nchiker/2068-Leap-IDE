@@ -55,8 +55,8 @@ const romLabels = ['ray_check', 'in_image', 'ray_assets', 'ray_boot', 'ray_map',
   'ray_bb', 'bb_project', 'recip_a', 'bb_dp', 'tm_cs', 'tm_sn', 'abs_hl', 'bb_sort', 'bb_tx', 'bb_draw', 'bb_xc', 'mul8x16c', 'RT_VIEW', 'clamp_hl', 'RT_SINA', 'RT_COSA', 'cos_q', 'RT_FXMUL',
   'RT_WALL', 'map_addr', 'RT_SETWALL', 'show_ray', 'ray_hit', 'rh_get'].map((k) => [k, S[k]]).filter(([, a]) => a !== undefined).sort((a, b) => a[1] - b[1]);
 const ranges = romLabels.map(([k, a], i) => [k, a, i + 1 < romLabels.length ? romLabels[i + 1][1] : S.M_RAY_E]);
-ranges.push(['RST_EVEN', S.RST_EVEN, S.RST_EVEN + 11], ['RST_ODD', S.RST_ODD, S.RST_ODD + 11], ['RAM: the row chain', S.CHAIN, S.DDA], ['RAM: the DDA loop', S.DDA, S.RAY_RAM_END],
-  ['RAM: the generated multiplies', S.RAY_MULXN, S.RAY_MUL_END], ['the generated billboard rows', S.RAY_BCODE, S.RAY_BCODE + S.RAY_BCODE_LEN],
+ranges.push(['RST_EVEN', S.RST_EVEN, S.RST_EVEN + 11], ['RST_ODD', S.RST_ODD, S.RST_ODD + 11], ['RAM: the row chain', S.CHAIN, S.CHAIN_END + 1], ['RAM: the row tails', S.BT_FI, S.RAY_RAM_END], ['RAM: the DDA loop (RAY_FAST)', S.DDA, S.DDA_END],
+  ['RAM: the generated multiplies', S.RAY_MULXN, S.RAY_FAST_END], ['RAM: the billboards\' multiplies', S.RAY_MULC, S.RAY_MUL_END], ['the generated billboard rows', S.RAY_BCODE, S.RAY_BCODE + S.RAY_BCODE_LEN],
   ['main: AFTER_FRAME', S.AFTER_FRAME, S.SKIP_CALL], ['api: show_f ray test', S.show_f, S.show_f + 7], ['api: show_w', S.show_w, S.show_w + 3], ['text: RT_HIT ray test', S.RT_HIT, S.RT_HIT + 7], ['text: hit_w', S.hit_w, S.hit_w + 3]);
 const inRanges = (pc) => ranges.findIndex(([, a, b]) => pc >= a && pc < b);
 const bootOnly = new Set(['ray_check', 'in_image', 'ray_assets', 'ray_boot', 'ray_map', 'ray_tables', 'inc_div', 'inc_div8', 'ray_pat', 'ray_attrs']);

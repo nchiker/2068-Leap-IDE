@@ -65,9 +65,13 @@ for (const [v, rt, fix, fix2] of [[3, RT3, { at: S3.RT_WORLDLOAD + 1, len: 5 }, 
   // guarantee is the part that a size pass must keep: every published symbol at or above $4000 (the RAM layout, the game header: what games and tests address as data)
   // keeps its address, and every published RT_* routine still exists.  v4 the same since billboards B1 (2026-11-11: bb_project grew by 10 bytes, so the RT_* entries
   // after raybb.asm moved; docs/ARCADE_BILLBOARDS_CONTRACT.md 5a).
-  const movedData = Object.entries(dist.symbols).filter(([k, a]) => a >= 0x4000 && syms[k] !== a).map(([k, a]) => `${k} ${hex(a)} -> ${syms[k] === undefined ? 'gone' : hex(syms[k])}`);
+  // v4 since the cast change of 2026-11-27 (the difference DDA; its loop and multiplies moved to uncontended RAM): two kinds of symbol that no game or compiled
+  // code can address are excepted, and only those: the labels inside the runtime's OWN code that ray_boot copies into RAM (published addresses from DDA to
+  // RAY_MUL_END, after the row chain, which stays where it was), and the three scratch cells of the old cast (the deltas are registers now).
+  const own = (k, a) => v === 4 && ((a >= dist.symbols.DDA && a <= dist.symbols.RAY_MUL_END) || ['R_DX', 'R_DY', 'R_SDX'].includes(k));
+  const movedData = Object.entries(dist.symbols).filter(([k, a]) => a >= 0x4000 && syms[k] !== a && !own(k, a)).map(([k, a]) => `${k} ${hex(a)} -> ${syms[k] === undefined ? 'gone' : hex(syms[k])}`);
   const goneRt = Object.keys(dist.symbols).filter((k) => k.startsWith('RT_') && syms[k] === undefined);
-  if (v === 3 || v === 4) check(`v${v} (after ${v === 3 ? 'the size pass' : 'billboards B1'}): every symbol of the published runtime at or above $4000 (${Object.values(dist.symbols).filter((a) => a >= 0x4000).length} of ${Object.keys(dist.symbols).length}) keeps its address and every RT_* symbol exists (the code below $4000 moved: RT_END ${hex(dist.symbols.RT_END)} -> ${hex(syms.RT_END)})`,
+  if (v === 3 || v === 4) check(`v${v} (after ${v === 3 ? 'the size pass' : 'billboards B1'}): every symbol of the published runtime at or above $4000 (${Object.values(dist.symbols).filter((a) => a >= 0x4000).length} of ${Object.keys(dist.symbols).length}) keeps its address${v === 4 ? ` (excepted: ${Object.entries(dist.symbols).filter(([k, a]) => a >= 0x4000 && syms[k] !== a && own(k, a)).length} symbols: labels of the runtime's own RAM code, and R_DX / R_DY / R_SDX)` : ''} and every RT_* symbol exists (the code below $4000 moved: RT_END ${hex(dist.symbols.RT_END)} -> ${hex(syms.RT_END)})`,
     movedData.length === 0 && goneRt.length === 0, movedData.concat(goneRt).slice(0, 5).join(', '));
   else check(`v${v}: every symbol of the published runtime (arcade/dist/v${v}, ${Object.keys(dist.symbols).length}) keeps its address (RT_END aside: ${hex(dist.symbols.RT_END)} -> ${hex(syms.RT_END)})`,
     moved.length === 0, moved.slice(0, 5).join(', '));
@@ -705,7 +709,7 @@ poolCheck(true);
   const { g } = game4({ seed: 61, segs: [['on', 2]] });
   const R = rig(g.dck, S, 30);
   const snapOn = takeSnap(R.m);
-  const persist = [['PHASE_OFF', S.PHASE_OFF, 128], ['RAY_PATM', S.RAY_PATM, 64], ['RAY_COS/RECIP/HGT', S.RAY_COS, 0xCD00 - S.RAY_COS], ['RAY_RAM', S.RAY_RAM, 0x5D95 - S.RAY_RAM]];
+  const persist = [['PHASE_OFF', S.PHASE_OFF, 128], ['RAY_PATM', S.RAY_PATM, 64], ['RAY_COS/RECIP/HGT', S.RAY_COS, 0xCD00 - S.RAY_COS], ['RAY_FAST (the DDA loop, the multiplies)', S.RAY_FAST ?? 0xC600, 0x100], ['RAY_RAM', S.RAY_RAM, 0x5D95 - S.RAY_RAM]];
   const pSnap = (ram) => persist.map(([, a, n]) => Array.from(ram.subarray(a, a + n)).join());
   const p0 = pSnap(R.m.ram);
   const ast0 = R.m.ram.slice(S.AST, S.AST + 128);

@@ -175,7 +175,14 @@ RAY_DISTH       EQU $F740       ; 64 bytes: its high byte (DISTL + $40)
 RAY_BREC        EQU WORLD_RAM+$500      ; $EF00: 16 x 16 bytes, the billboard records of this tick (bb_project)
 RAY_BCODE       EQU $F200       ; the code generated for a billboard's rows (bb_draw): at most 64 columns x 16 + 16 x 3 + 5 = 1,077 bytes
 RAY_BCODE_LEN   EQU $0500
-RAY_RAM         EQU $5B00       ; the self-modifying routines (the row chain, the DDA loop) copied from ROM at scene start
+RAY_RAM         EQU $5B00       ; the self-modifying routines copied from ROM at the boot: the row chain, the billboard row tails, then the two
+                                ;   billboard multiply buffers (CONTENDED RAM: $4000-$7FFF)
+RAY_FAST        EQU $C600       ; the cast's code in UNCONTENDED RAM: the DDA loop (copied at the boot, patched per quadrant), then the four
+RAY_FAST_LEN    EQU $0100       ;   per-ray multiply buffers (generated per frame).  The page the split reciprocal table freed.  It is outside every
+                                ;   NOVIEW pool piece (the lowest, NV_POOL_A, starts at $CD00) and nothing else writes it in either mode of a view
+                                ;   game, so the boot's copy survives RT_VIEWMODE and RT_PLANLOAD (tested: m14-runtime-mode).  (In a game without a
+                                ;   view it is part of POOL_A as before: nothing of this is copied there.)
+    ASSERT RAY_RECIP+RAY_RECIP_LEN <= RAY_FAST && RAY_FAST+RAY_FAST_LEN <= RAY_HGT && RAY_FAST+RAY_FAST_LEN <= NV_POOL_A
 RAY_RAM_LIMIT   EQU $6000
 MAP_RAM         EQU WORLD_RAM   ; 32 x 32 cells, row stride 32 (cell (x, y) at + 32 y + x), wall type 0..4; the outer ring of the array is never 0
 VIEW_W          EQU 128
@@ -337,7 +344,7 @@ POOL_B_LEN      EQU $0880
 PHASE_POOL_BYTES EQU POOL_A_LEN+POOL_B_LEN+POOL_C_LEN
 ; The NOVIEW phase pool (language batch 7, mode.asm RT_VIEWMODE): the pieces a VIEW3D game's NOVIEW scene draws its sprites from (the pool plan
 ; above, first fit in this order, with these starts; each piece ends where the normal one does).  RAM that ray mode uses only within a tick
-; (RAY_HHR / RAY_PIR, RAY_BREC, RAY_BCODE, RAY_DISTL / H) or not at all; the ray tables $C080-$CCFF, the map, RAY_RAM and V4VARS are outside.
+; (RAY_HHR / RAY_PIR, RAY_BREC, RAY_BCODE, RAY_DISTL / H) or not at all; the ray tables $C080-$CCFF (RAY_FAST among them), the map, RAY_RAM and V4VARS are outside.
 NV_POOL_A       EQU $CD00       ; 256 bytes: $CD00-$CDFF (the tail of POOL_A: RAY_HHR, RAY_PIR, free)
 NV_POOL_A_LEN   EQU $0100
 NV_POOL_B       EQU $EE00       ; 3,200 bytes: $EE00-$FA7F (WORLD_RAM above the 32 x 32 map, then POOL_B: RAY_BREC, RAY_BCODE, RAY_DISTL / H, free)

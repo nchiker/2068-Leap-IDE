@@ -1,7 +1,7 @@
 ; ray.asm -- runtime v4: the raycaster.  docs/ARCADE_RAYCASTER_CONTRACT.md (binding: sections 1-5), docs/ARCADE_RUNTIME_API_V4.md "As built".
 ; Ported from the raycaster spike (arcade/spike/raycast: raycast.asm method B, sprite.asm), hand-maintained here; the bit-exact JS reference is
 ; arcade/tests/m8-common.mjs.  Lives in DOCK chunks 0-1 (no ORG: follows tileops.asm); the self-modifying parts (the row chain, the DDA loop) are
-; assembled for RAY_RAM ($5B00) and copied there at scene start, the billboard row code is generated into RAY_BCODE per billboard.
+; assembled for RAY_RAM ($5B00) and, the DDA loop, for RAY_FAST ($C600, uncontended), copied there at the boot, the billboard row code is generated into RAY_BCODE per billboard.
 ;
 ; Ray mode (V_RAY = 1): frame_div has DIV_EXT | DIV_VIEW and view_desc passes ray_check.  The tick: frame_entry, ray_mask_dirty (the window's cells
 ; are never drawn from the cell map), redraw_dirty (HUD), ray_render (cast, walls, billboards, BB_TAB) into the hidden file, the flip request.
@@ -208,17 +208,23 @@ ray_boot:
     inc de                      ; DE = DDA
     ld hl,RAM_SRC
     ld bc,RAM_SRC_END-RAM_SRC
-    ldir                        ; the DDA loop and the row tails
+    ldir                        ; the row tails
+    ld hl,FAST_SRC
+    ld de,RAY_FAST
+    ld bc,DDA_END-DDA
+    ldir                        ; the DDA loop (uncontended RAM)
     call ray_attrs
     ld a,$FF
     ld (R_QUAD),a               ; the DDA loop is patched for no quadrant yet
-    ld hl,RAY_MULXN+1           ; the six multiply buffers hold no routine yet (kind $FF)
+    ld hl,RAY_MULXN+1           ; the six multiply buffers hold no routine yet (kind $FF): the four of the cast, then the billboards' two
     ld de,MULBUF
-    ld b,6
+    ld b,4
 .mb:
     ld (hl),a
     add hl,de
     djnz .mb
+    ld (RAY_MULC+1),a
+    ld (RAY_MULS+1),a
     ld hl,BB_TAB+2              ; nothing drawn yet: col = $FFFF (depth 0 from the boot's clear)
     ld b,MAX_SPRITES
 .bb:
@@ -1477,7 +1483,7 @@ UNIT_TAB:
 
 
 ; ===============================================================================================================
-; RAM routines: assembled for RAY_RAM, copied there by ray_boot
+; RAM routines: assembled for RAY_RAM or RAY_FAST, copied there by ray_boot
 ; ===============================================================================================================
 ; The row chain: unit d draws row 48 + d (lower, HL') and 47 - d (upper, DE') of one byte column: even d: lower = B' (even-row byte), upper = C'
 ; (odd row); odd d the other way round.  After units 7, 15, ..., 39 the pointers cross a character row (FIX).  Entered at unit 0 with JP; a run ends
@@ -1518,8 +1524,10 @@ CHAIN_T_END:
 CHAIN_PAT_LEN   EQU CHAIN_T_END-CHAIN_T
     ASSERT CHAIN_PAT_LEN == 60 && VIEW_HH == 48 && 5*CHAIN_PAT_LEN+8*5+1 == CHAIN_END+1-CHAIN
 
-RAM_SRC:
-    DISP CHAIN_END+1
+; Two blocks: FAST_SRC runs at RAY_FAST (uncontended: the DDA loop, fetched several times per ray and per cell); RAM_SRC at CHAIN_END+1 (the
+; billboard row tails).
+FAST_SRC:
+    DISP RAY_FAST
 
 ; The DDA loop (the "difference DDA" on the stride-32 map): IX = diff = sdx - sdy, IY = sdx, DE = dx, BC = -dy, HL = the
 ; map pointer, A = 0, S = the sign of diff.  diff < 0: x step (sdx < sdy), diff += dx: the carry is "new diff >= 0" -> y next; else y step,
@@ -1556,6 +1564,19 @@ dda_hx:
     jp HITX
 dda_hy:
     jp HITY
+DDA_END:
+    ENT
+RAY_MULXN       EQU DDA_END     ; the six multiply routines (gen_muls / ray_bb; not copied): 2 bytes (m, kind) + at most 3 + 8 x 5 + 1 bytes of code
+RAY_MULXP       EQU RAY_MULXN+MULBUF    ; each.  The cast's four (two calls per ray) follow the DDA loop in RAY_FAST
+RAY_MULYN       EQU RAY_MULXP+MULBUF
+RAY_MULYP       EQU RAY_MULYN+MULBUF
+RAY_FAST_END    EQU RAY_MULYP+MULBUF
+    ASSERT RAY_FAST_END <= RAY_FAST+RAY_FAST_LEN
+    ASSERT FAST_SRC+(DDA_END-DDA) == $
+
+RAM_SRC:
+    DISP CHAIN_END+1
+
 ; The billboard row tails (bb_draw ends the generated row code with JP to one of them; K and the fraction patched per billboard): back to the row's
 ; first byte (SUB K), one screen row down, the source row: frac and integer step (DE = 2 wb, DE' = the integer step in bytes), only frac, only
 ; the integer step (DE = it); DEC B / JP NZ to the row code / RET.
@@ -1620,11 +1641,7 @@ BT_I_K:
     ret
 RAY_RAM_END:
     ENT
-RAY_MULXN       EQU RAY_RAM_END ; the six multiply routines (gen_muls / ray_bb; not copied): 2 bytes (m, kind) + at most 3 + 8 x 5 + 1 bytes of code
-RAY_MULXP       EQU RAY_MULXN+MULBUF
-RAY_MULYN       EQU RAY_MULXP+MULBUF
-RAY_MULYP       EQU RAY_MULYN+MULBUF
-RAY_MULC        EQU RAY_MULYP+MULBUF  ; (billboards: |cs| and |sn|, ray_bb)
+RAY_MULC        EQU RAY_RAM_END ; (billboards: |cs| and |sn|, ray_bb; twice per billboard, so they stay in RAY_RAM)
 RAY_MULS        EQU RAY_MULC+MULBUF
 RAY_MUL_END     EQU RAY_MULS+MULBUF
 RAM_SRC_END:

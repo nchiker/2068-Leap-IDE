@@ -16,7 +16,8 @@ M_MODE_S:
 ;        the frames that have a slot) with FC_MISS 0 and FC_NEXT at the NOVIEW pieces NV_POOL_A, NV_POOL_B, NV_POOL_C (the linker guarantees that
 ;        the art fits them: a miss would stop the machine as the boot's does); the view's cells (rows 6..17, columns 8..23) dirty in both
 ;        display files' maps, so that the next two ticks redraw them from the cell map.  The non-ray path then starts clean, as after a boot
-;        without a view.  The ray tables ($C080-$CCFF), the map, RAY_RAM ($5B00-$5D94), the pose, BB_TAB and V4VARS are not touched.
+;        without a view.  The ray tables ($C080-$CCFF, the DDA loop and its multiply buffers in RAY_FAST among them), the map, RAY_RAM ($5B00), the
+;        pose, BB_TAB and V4VARS are not touched.
 ;   on (V_RAYOFF = 1 -> 0): V_RAY = 1, V_RAYOFF = 0; every 2D sprite record of both files turned into dirty cells and emptied (drawn_dirty: the
 ;        sprites drawn at screen positions outside the view are redrawn from the cell map; the ray tick never erases); ray_assets (the records'
 ;        billboard meaning) and the view's attributes as the boot's ray_attrs writes them: into the hidden file now, into the file on screen when the
