@@ -204,8 +204,11 @@ check('on the plain v2 runtime the ink game is still refused', run(GAME, v2, { a
 
 // ── 5. games without an ink scene are unchanged (the DCKs the compiler gave before SC step 5, plain runtimes) ──
 const INK_SAMPLES = ['breakout', 'shooter-classic'];      // the examples that turn sprite colour on (stage 6B)
+// vaults re-recorded 2026-11-27 (was eacfe20b943c4a1b), the near-billboard fix in runtime v4: the DCK carries the runtime, so any v4 change moves this hash.  Accounted for byte by byte:
+// the runtime before the fix still gives eacfe20b943c4a1b; with the new one chunks 0-1 are the new runtime image and in the game area 26 bytes differ, every one in the operand of an
+// RT_* entry that moved by the fix's 7 bytes (RT_VIEW, RT_COSA, RT_SINA, RT_FXMUL, RT_WALL, RT_SETWALL, RT_VIEWMODE).  The compiler is unchanged.
 const BASELINE = { blockfall: 'ac044a1a20b9083e', bounce: 'c02dea0f00130105', breakout: '700debd686c0d95a', crabsmash: '25549cf6b8361762', lumen: '7f7b5072820e56d0', orbit: 'f7188341691f3065', platformer: '0ef02a7821ac945d',
-  runner: 'e9372c6d0dd0be34', 'shooter-classic': '78c997df68d55ed9', shooter: 'b9e154a15704dee5', vaults: 'eacfe20b943c4a1b' };
+  runner: 'e9372c6d0dd0be34', 'shooter-classic': '78c997df68d55ed9', shooter: 'b9e154a15704dee5', vaults: 'ad1ec6469f55d1d1' };
 {
   const rts = { 2: v2, 3: load('v3'), 4: load('v4') };
   const dir = join(ROOT, 'arcade/examples');

@@ -302,6 +302,13 @@ a tick's budget is 4 refreshes, 234,752 T):
 | sweep, walls only, 5,597 poses: worst tick / over | 145,321 / 0 | 145,321 / 0 |
 | sweep, all 16 billboards: worst tick / over | 254,618 / 11 | 255,006 / 11 |
 
+Every per-tick difference of the two runs comes from the rule (interrupt time excluded, all of it inside `ray_bb`): the 33 win-run ticks
+with a newly drawn near billboard cost 24k to 75k T more; a tick whose billboard at `tx` 1..63 ends up with no column (off the view) up to
+3.8k T more; the others at most 1,040 T (about 60 T a billboard, and a weaker early reject: behind the viewer, `P2` 1..63 now needs the
+second multiply). Two expectations were re-recorded for this: the two Vaults runs of `arcade/spike/codegen/perf-reference.json` (the other
+five runs are untouched and measured identical; the bounds are unchanged) **which accepts the 5 new over-budget ticks**, and Vaults' DCK hash
+in `tests/arcade-sc-codegen.mjs` (the DCK carries the runtime; 26 game bytes are operands of moved `RT_*` entries).
+
 The over-budget ticks run 5 refreshes. The sweep puts the viewer at cell middles, so it hardly meets a near billboard; its worst tick moves by
 the 59 T a billboard.
 
