@@ -154,3 +154,13 @@ the review of any surprising result go to the main session or the largest model.
 - **L2** seams (`l2/`): A (cell, face) ROM +58 B, mean rise about 5,000 to 5,600 T at 4 px, swim 19.52 (misses by 0.07). B (also half cells)
   ROM +123 B, fails the speed limit (check re-run), swim 19.76. By the limits as written: both REJECT unless the owner replaces them.
 - L1 and L2 write-ups: there is no RESULTS.md; the evidence is `CONTRACT.md`, `check-output.txt` and `swim-output.txt` in each folder.
+- **S3** near billboards (`s3/`; prototype re-run, the first measurement script not): added T for one wraith at tx <= 256: 72.3k (4 px),
+  126.0k (2 px); a 32x32 at that range 238.9k / 436.6k (more than a whole tick by itself). Prototype C caps the drawn size (`hgt` 32 or 24, so
+  enemies stop growing at about 1.5 or 2 cells): +6 B ROM, 0 RAM, bit exact against its reference. Win run worst `ray_render` 222,788 ->
+  189,117 / 177,426; play ticks over budget 6 -> 0 / 0. The lose run barely changes (6 over remain). `BB_TAB` differs on 3 / 9 real frames, so
+  a shot could resolve differently. Speed limit PASS; status OPEN (look and gameplay are the owner's call). Measured on v4 WITHOUT the near
+  fix: re-measure with it. 8 px grid for near sprites: estimate only, not built.
+- **S4** Vaults logic (`s4/`; checks and measurements re-run): `PROC FRAME` play mean 19,300 (win) / 15,331 (lose). No variant lowers a mean
+  by 5,000 T. W2, W3 (chaser caps) and M1 (one enemy move per tick) pass on the forced fight's worst tick only (about -7.3k), and all three
+  change gameplay (e.g. win run final health 20 -> 100 / 60 / 80). The agent judges W2/W3's pass weak. S1 (the `SHOOT` divide) fails. Status:
+  OPEN for M1, low value; the others not recommended. In the forced fight billboard drawing, not logic, dominates (`ray_render` up to 532k).
