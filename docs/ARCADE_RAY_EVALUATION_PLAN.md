@@ -172,3 +172,6 @@ the review of any surprising result go to the main session or the largest model.
   one expected failure (`m8-runtime` checks v4's reciprocal table layout, which S1 splits). Not done: whole Vaults ticks, billboard timing,
   billboard mutants, production tests adapted. Re-run on any poses the E0 review adds (`s1/perf.mjs --poses FILE.json`).
   S7 (`RAY_RAM` out of contended memory) is worth less with S1 but still large under Fuse (S1 `code-moved` table).
+- **Owner decision 2026-11-27 (S1b):** pictures may change by what Doom's reciprocal rule changes (the S1 agent measured 1.38 % of rays on its
+  model sweep, 8.6 % of ray distances) if that makes the cast faster. This replaces "same pictures as v4" for that rule only. The speed gain
+  over S1 is NOT yet measured; S1's note says its inline decode already recovers most of what Doom's direct lookup would save.
