@@ -1,0 +1,41 @@
+s1-stock-m16-4 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":28929.3925,"meanContendedRamCode":9819.78,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-stock-m16-2 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":47863.39,"meanContendedRamCode":14120.8225,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-stock-m16-4 fuse: 3224 samples, 65.8 s
+s1-stock-m16-2 fuse: 3224 samples, 67.8 s
+s1-stock-m32-4 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":30843.6625,"meanContendedRamCode":11566.8425,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-stock-m32-2 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":51578.5075,"meanContendedRamCode":17587.2275,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-stock-m32-4 fuse: 3224 samples, 68.9 s
+s1-stock-m32-2 fuse: 3224 samples, 78.0 s
+s1-stock-vaults-4 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":29195.3725,"meanContendedRamCode":10049.985,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-stock-vaults-4 fuse: 3224 samples, 73.2 s
+s1-stock-vaults-2 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":48278.345,"meanContendedRamCode":14569.88,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-code-moved-m16-4 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":28929.3925,"meanContendedRamCode":0,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-stock-vaults-2 fuse: 3224 samples, 67.3 s
+s1-code-moved-m16-4 fuse: 3224 samples, 59.6 s
+s1-code-moved-m16-2 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":47863.39,"meanContendedRamCode":0,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-code-moved-m32-4 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":30843.6625,"meanContendedRamCode":0,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-code-moved-m16-2 fuse: 3224 samples, 55.3 s
+s1-code-moved-m32-4 fuse: 3224 samples, 53.1 s
+s1-code-moved-m32-2 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":51578.5075,"meanContendedRamCode":0,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-code-moved-vaults-4 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":29195.3725,"meanContendedRamCode":0,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-code-moved-m32-2 fuse: 3224 samples, 41.9 s
+s1-code-moved-vaults-4 fuse: 3224 samples, 41.3 s
+s1-code-moved-vaults-2 tsrun: 3224 samples, ok  {"raySamples":3200,"meanAccesses":48278.345,"meanContendedRamCode":0,"meanContendedScreen":1536,"io":0,"I":[63]}
+s1-code-moved-vaults-2 fuse: 3224 samples, 46.0 s
+
+| S1 variant | list | colw | S1 TSRun worst / mean | S1 Fuse worst / mean | v4 stock Fuse worst / mean (report-fuse.txt A) | S1 - v4 under Fuse, worst / mean |
+|---|---|---|---|---|---|---|
+| stock | m16 | 4 | 132,094 / 112,253 | 151,642 / 125,579 | 175,204 / 138,409 | -23,562 / -12,830 |
+| stock | m16 | 2 | 224,229 / 187,054 | 253,373 / 205,869 | 299,329 / 231,412 | -45,956 / -25,543 |
+| stock | m32 | 4 | 151,690 / 120,628 | 175,455 / 136,057 | 213,606 / 154,137 | -38,151 / -18,080 |
+| stock | m32 | 2 | 263,011 / 203,385 | 300,565 / 226,338 | 373,313 / 262,434 | -72,748 / -36,096 |
+| stock | vaults | 4 | 133,884 / 113,504 | 153,692 / 127,142 | 174,914 / 140,370 | -21,222 / -13,228 |
+| stock | vaults | 2 | 226,402 / 189,121 | 254,837 / 208,468 | 299,354 / 234,885 | -44,517 / -26,417 |
+| code-moved | m16 | 4 | 132,094 / 112,253 | 133,975 / 113,994 | 175,204 / 138,409 | -41,229 / -24,415 |
+| code-moved | m16 | 2 | 224,229 / 187,054 | 226,187 / 188,789 | 299,329 / 231,412 | -73,142 / -42,623 |
+| code-moved | m32 | 4 | 151,690 / 120,628 | 153,673 / 122,365 | 213,606 / 154,137 | -59,933 / -31,772 |
+| code-moved | m32 | 2 | 263,011 / 203,385 | 264,959 / 205,122 | 373,313 / 262,434 | -108,354 / -57,312 |
+| code-moved | vaults | 4 | 133,884 / 113,504 | 135,764 / 115,241 | 174,914 / 140,370 | -39,150 / -25,129 |
+| code-moved | vaults | 2 | 226,402 / 189,121 | 228,370 / 190,857 | 299,354 / 234,885 | -70,984 / -44,028 |
+all runs and checks ok (TSRun per-sample checks of contention/tsrun.mjs, Fuse pictures)
+exit 0

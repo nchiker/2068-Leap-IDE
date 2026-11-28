@@ -1,0 +1,7 @@
+m16/4: S1 worst on the E0 set 132094; before climbing 132094; after 132119 at (2991, 3359, 173) (v4 there 149791); 14711 poses exact, 65 s
+m16/2: S1 worst on the E0 set 224229; before climbing 224229; after 224463 at (3039, 3391, 174) (v4 there 258811); 13143 poses exact, 88 s
+m32/4: S1 worst on the E0 set 151690; before climbing 151690; after 152179 at (7487, 3007, 148) (v4 there 176542); 22412 poses exact, 104 s
+m32/2: S1 worst on the E0 set 263011; before climbing 263011; after 263011 at (7519, 3071, 149) (v4 there 310915); 16859 poses exact, 137 s
+vaults/4: S1 worst on the E0 set 133884; before climbing 133884; after 133884 at (7807, 7471, 136) (v4 there 149003); 22715 poses exact, 174 s
+vaults/2: S1 worst on the E0 set 226402; before climbing 226402; after 226747 at (7775, 7871, 148) (v4 there 260293); 19799 poses exact, 215 s
+exit 0
