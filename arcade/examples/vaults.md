@@ -46,7 +46,7 @@ corner: walk up to it), open it, and take the **treasure** (the goblet) in the v
 * **Shooting** is a hit scan along the middle of the view (the four white marks on the bezel point at its centre): the wraith you are looking at, nearest first, up to 7 cells
   away, takes a hit (a shot every 6 ticks while the key is held). **Three hits destroy a wraith.** A wall in the way protects it (it is not drawn, so it cannot be seen).
 * **Wraiths** sleep until you come within 6 cells, then walk toward you at about 0.4 of your speed (the maze slows them: they slide along walls and get stuck behind
-  corners, so you can lose one). A touch costs 10 health and gives you 12 ticks (0.8 s) of immunity; at 0 health the game is over (the screen flashes the border red).
+  corners, so you can lose one). One that reaches you stops there and strikes from the side it came from (see "Melee" below). A touch costs 10 health and gives you 12 ticks (0.8 s) of immunity; at 0 health the game is over (the screen flashes the border red).
 * **The door** answers "THE DOOR IS LOCKED. FIND A KEY" without the key and opens with a grinding noise when you walk up to it with the key (one key, used up).
 * **Potions** give 40 health but only when you need it (walk over one at full health and it waits). The HUD on the left shows health (a bar of 7 cells with half steps, and the
   number), the keys; on the right the score and the gems (5 slots). Messages for pickups and the door appear on the bottom line.
@@ -74,6 +74,7 @@ corner: walk up to it), open it, and take the **treasure** (the goblet) in the v
   distance) and whose `DEPTH` is under 7 cells. `SEEN` and `DEPTH` are the previous tick's picture's, so you aim at where it was drawn 1/15 s ago.
 * **Wraith AI** is a few integer compares: each wraith is looked at every second tick (the even ones on even ticks, the odd ones on odd ticks, so two or three a tick); awake, it takes one step of
   28 units toward the player on each axis whose lead point 3 steps ahead is in an empty cell (`WALL`), and slides sideways along the wall when neither axis is free. No pathfinding.
+  Within `REACH` (128 on both axes, `HIT`'s reach: half sizes 64 + 64) it **stands still** (since 2026-11-27; see "Melee").
 * **Seeing is expensive, so the game hides what you cannot use.** Measured on the real runtime (below): every billboard in view costs at least about 10,000 T-states, even far away or behind a
   wall, and one close to the viewer costs 72,000 (a 16 x 16 sprite closer than a cell; an 8 x 8 one 25,000; a 24 x 24 one 137,000). So gems, potions, the key, the treasure and the wraiths are `HIDE`n
   while the player is more than 7 cells away (a Chebyshev test the pickups already make, every third tick; the wraiths every second tick) and `SHOW`n when he comes within it: about
@@ -115,6 +116,29 @@ single-steps the two recorded runs (the win run of 1,436 ticks walks the whole m
   of the 2,048 of game variables, 16 of 16 sprite instances, 6 of 8 sprite assets. The runtime is 16,241 of 16,384 bytes.
 * Estimates (not measured): on a real TS2068 the SCLD's memory contention may make the picture slower (`docs/ARCADE_HARDWARE_NOTES.md`); every number here is TSRun's. The mock-runtime figures printed by
   `tests/arcade-m8-vaults.mjs` (median 13,000 for `PROC FRAME`) leave out the runtime's routines and understate it.
+
+## Melee (2026-11-27)
+
+Before this change a wraith within one step on both axes went into the "slide sideways" branch, so in melee it circled the player, crossed
+the viewer plane (a billboard whose centre is on or behind it is not drawn) and hurt from there. Now `ENEMIES` calls `MOVEEN` only while the
+wraith is `REACH` or more away on an axis. It still hurts (`HIT` reaches exactly that far) and it keeps the place it arrived at, so a wraith
+that came from in front stays in front and drawn. It still flashes when shot; its two floating frames do not alternate while it stands.
+
+Measured on the real v4 runtime, the player standing, 99 samples (before -> after):
+
+| Case | samples on or behind the viewer plane | hits taken with the wraith not drawn |
+|---|---|---|
+| head on | 36 -> 0 | 3 of 8 -> 0 of 8 |
+| along the diagonal, the player facing it (45 degrees) | 22 -> 0 | 0 of 9 -> 0 of 9 |
+| from the diagonal, the player facing east | 48 -> 0 | 5 of 9 -> 9 of 9 (it stays 45 degrees off, outside the 60 degree view) |
+| along +x, the player facing 45 degrees away | 63 -> 0 | 8 of 8 -> 8 of 8 (the same) |
+
+The last two rows are the limit of the change: **a wraith that arrives from outside the view stays outside it and hurts until the player turns
+toward it.** It no longer moves while he turns, so turning finds it (the second row is the third's position, faced). A wraith can also still be
+behind a player who turns away or walks through it (wraiths do not block the player); it follows again once he is `REACH` or more away.
+
+The recorded win and lose runs play through with the same input scripts: the key, door, kill, treasure and game-over ticks are the same; in
+the win run the player is hurt 8 times instead of 10 (health 60 at the end, was 40; score 810, was 790).
 
 ## Art rules (what a billboard can be)
 

@@ -22,6 +22,8 @@ CONST SPD = 44
 CONST TURN = 6
 CONST RAD = 40
 CONST ESTEP = 28
+REM a wraith this close on both axes can touch the player (HIT: half sizes 64 + 64), so it stands still and strikes
+CONST REACH = 128
 CONST WAKE = 1536
 CONST RANGE = 1792
 CONST SEER = 1792
@@ -541,7 +543,8 @@ SCENE play
 
   REM ---------------------------------------------------------------------------------------------------------------- the wraiths
   REM A sleeping wraith wakes when the player is within WAKE (6 cells) on both axes; an awake one steps toward him every other tick (ESTEP: about 0.4 of the player's
-  REM speed) and hurts him on touch (HIT).  A wraith is shown only while the player is within SEER (7 cells) of it: a billboard in view costs at least 10,000 T-states, even
+  REM speed) and hurts him on touch (HIT).  Within REACH it stands still: it stays on the side it came from instead of circling him (and hurting from behind the view).
+  REM A wraith is shown only while the player is within SEER (7 cells) of it: a billboard in view costs at least 10,000 T-states, even
   REM behind a wall.  The wraiths are taken in two halves, the even ones on even ticks and the odd ones on odd ticks (touch, wake and the flash / burst timers count in these
   REM turns), so only two or three are looked at in a tick.
   PROC ENEMIES():
@@ -552,7 +555,7 @@ SCENE play
         IF ea(i) = 0 THEN
           IF ax < WAKE AND ay < WAKE THEN ea(i) = 1 ENDIF
         ELSE
-          CALL MOVEEN(i)
+          IF ax >= REACH OR ay >= REACH THEN CALL MOVEEN(i) ENDIF
           IF ax < 160 AND ay < 160 THEN
             IF HIT(me, wr(i)) THEN CALL HURTME() ENDIF
           ENDIF

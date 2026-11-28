@@ -299,10 +299,16 @@ const wa = expandRuns(WIN_RUNS), la = expandRuns(LOSE_RUNS);
   // fire is at tick 17 and the first tick of play is 18 as it was). The recording is also a record of the maze's behaviour: wraith AI, pickups, shots, the HUD one change a tick.
   // RE-RECORDED in stage 3 (K4, G3), after a tick-by-tick comparison of the old and the new game over both runs (every variable, array, sprite, wall, the border, the cells, the pose and the sound
   // identical; the attribute maps and the text attribute equal but for the BRIGHT bit on black paper; INV / COOL / BT / MT, now TIMERs, read one more than the old counters at the end of a tick while playing).
-  const WIN_DIGEST = '6ead9b4a155b831cd754c1387ce4d53048bab17f1deea732eb96e7327533d0da', LOSE_DIGEST = '09aac00e0693a1f0517656be6a0a754411f4563212aabf829d63e7d5c7a8a332';
+  // RE-RECORDED 2026-11-27 for ONE intended change of the play: a wraith within REACH (128 on both axes: HIT's reach) stands still and no longer circles the
+  // player.  Compared tick by tick with the game before it over both runs (the same input scripts, not re-recorded): the walk, the pose, the door, the walls and the
+  // ticks of the key (719), the door (1294), the kill (739), the treasure (1417) and the lose run's game over (312) are the same.  WIN run: wraiths' EX / EY and
+  // billboards differ from tick 204; from tick 465 the player is hurt 8 times instead of 10, so health ends at 60 (was 40), the score 810 (was 790) and what shows
+  // them (HUD cells and attributes, border, INV / BT timers, sound, best).  LOSE run: only one wraith's y and its billboard differ (from tick 206).
+  // (Digests before the change: WIN 6ead9b4a..., LOSE 09aac00e...)
+  const WIN_DIGEST = '00e0bf95820513d6e2e7de8d1fb1bb4de4062ac9f3ff79a096e87925abc0f69c', LOSE_DIGEST = '96f099af4c62c16a270f869625ebf2b3aa062dbde3c3bda622a24acaf17d11f5';
   // (the digest includes the sound record, which a game with songs models differently: it is taken of the game's text without its songs, as the old game was; the play is the same word for word)
   const winNS = interpretVaults(WIN_N, winStick, { billboard: winBillboard, src: stripMusic(VAULTS_SRC) }), loseNS = interpretVaults(LOSE_N, loseStick, { src: stripMusic(VAULTS_SRC) });
-  check_(`the play is tick for tick the one-scene game's: the WIN run's state of ticks ${PLAY0}..${WIN_N} (${WIN_N - PLAY0 + 1} ticks) of the game without its songs has the digest recorded from the old game`, traceDigest(winNS.ticks, PLAY0, WIN_N) === WIN_DIGEST);
+  check_(`the play's recorded digest: the WIN run's state of ticks ${PLAY0}..${WIN_N} (${WIN_N - PLAY0 + 1} ticks) of the game without its songs has the recorded digest`, traceDigest(winNS.ticks, PLAY0, WIN_N) === WIN_DIGEST);
   check_(`... and so is the LOSE run's, from tick ${PLAY0} to game over (tick ${g}) and the 24 ticks of its end text and HUD`, traceDigest(loseNS.ticks, PLAY0, g + 24) === LOSE_DIGEST);
   // ... and with the songs the same state tick for tick except the sound record: every digest field but `sfx` equal
   const noSfx = (rs) => rs.map((r) => ({ ...r, sfx: 0 }));
@@ -459,7 +465,7 @@ console.log('\n7. The title on the real runtime v4: the 3D view off, sprites dra
 }
 
 // =================================================================================================================
-console.log('\n8. Melee on the real runtime v4: a wraith walks into a standing player (docs/ARCADE_RAY_BASELINE.md section 5)');
+console.log('\n8. Melee on the real runtime v4: a wraith and a standing player (docs/ARCADE_RAY_BASELINE.md section 5; vaults.md "Melee")');
 {
   const R = loadRuntime('arcade/build/v4');
   if (!R || R.rt.symbols.BB_TAB === undefined) skip_('melee on the real runtime', 'arcade/build/v4 is missing');
@@ -484,20 +490,36 @@ console.log('\n8. Melee on the real runtime v4: a wraith walks into a standing p
       if (got.error) return { error: got.error };
       const rows = got.snaps.slice(PLACE + 2).map((x) => {
         const s = x.sprites[W], ex = x.extra, rx = s.x - ex.px, ry = s.y - ex.py, tx = tmul(rx, cosa8(a)) + tmul(ry, sina8(a));
-        return { tx, drawn: x.bb[W].col !== 0xFFFF, col: x.bb[W].col, depth: x.bb[W].depth, hp: ex.hp, eh: ex.eh, shown: s.visible, st: ex.st };
+        return { tx, rx, ry, drawn: x.bb[W].col !== 0xFFFF, col: x.bb[W].col, depth: x.bb[W].depth, hp: ex.hp, eh: ex.eh, shown: s.visible, st: ex.st };
       });
       return { rows };
     }
-    for (const [label, a, dx, dy] of [['east, 20 to the side', 0, 220, 20], ['east, starting 90 to the side', 0, 220, 90]]) {
+    const REACH = 128;
+    const hurtsOf = (rows) => { let hits = 0, unseen = 0; for (let i = 1; i < rows.length; i++) if (rows[i].hp < rows[i - 1].hp) { hits++; if (!rows[i].drawn) unseen++; } return { hits, unseen }; };
+    const shotDead = (rows) => rows.findIndex((r) => r.eh === 0);
+    // (a) a wraith walks in from the front: it stops within REACH on the side it came from and stays there (before 2026-11-27 it went on to circle the player,
+    // crossed the viewer plane and hurt from there: 3 of 8 hits head on)
+    for (const [label, a, dx, dy] of [['head on', 0, 220, 0], ['head on along the diagonal (45 degrees)', 32, 156, 156], ['head on, 20 to the side', 0, 220, 20]]) {
       const stand = melee(a, dx, dy), shoot = melee(a, dx, dy, PLACE + 12);
       if (stand.error || shoot.error) { check_(`melee, ${label}`, false, stand.error ?? shoot.error); continue; }
-      const live = stand.rows.filter((r) => r.shown && r.eh > 0 && r.st === 1), front = live.filter((r) => r.tx >= 1), near = live.filter((r) => r.tx >= 1 && r.tx <= 63);
-      check_(`melee, ${label}, the player stands: the wraith comes nearer than 64 and every picture with it in front of the viewer draws it (SEEN >= 0; nearer than 64: DEPTH 64)`,
-        near.length >= 40 && front.every((r) => r.drawn) && near.every((r) => r.depth === 64), `${near.length} samples at depth 1..63, ${front.filter((r) => r.drawn).length} of ${front.length} in front drawn`);
-      let hits = 0, unseen = 0;
-      for (let i = 1; i < stand.rows.length; i++) if (stand.rows[i].hp < stand.rows[i - 1].hp) { hits++; if (!stand.rows[i].drawn) unseen++; }
+      const live = stand.rows.filter((r) => r.shown && r.eh > 0 && r.st === 1), last = live.slice(-60), at = new Set(last.map((r) => `${r.rx},${r.ry}`));
+      check_(`melee, ${label}, the player stands: the wraith stops within reach and stays (one place for the last ${last.length} samples), is never on or behind the viewer plane, and every picture draws it`,
+        last.length === 60 && at.size === 1 && Math.abs(last[0].rx) < REACH && Math.abs(last[0].ry) < REACH && live.every((r) => r.tx >= 1 && r.drawn), `at ${[...at].join(' ')}; ${live.filter((r) => r.tx < 1).length} on or behind the plane, ${live.filter((r) => !r.drawn).length} undrawn of ${live.length}`);
+      const { hits, unseen } = hurtsOf(stand.rows);
+      check_(`melee, ${label}: standing still it still hurts, and every hit is taken with the wraith drawn`, hits >= 5 && unseen === 0, `${hits} hits (health ${stand.rows[0].hp} -> ${stand.rows.at(-1).hp}), ${unseen} with it undrawn`);
+      const dead = shotDead(shoot.rows);
+      check_(`melee, ${label}, fire held: the wraith is shot dead`, dead > 0 && shoot.rows[dead].hp > 0, `dead at sample ${dead}, health ${shoot.rows[Math.max(0, dead)].hp}`);
+    }
+    // (b) a wraith that is already nearer than 64 (the player walked up to it): it stays put, is drawn as at depth 64 (the runtime's near rule), hurts, is shot dead
+    for (const [label, a, dx, dy] of [['nearer than 64, 20 to the side', 0, 40, 20], ['nearer than 64, 30 to the other side', 0, 50, -30]]) {
+      const stand = melee(a, dx, dy), shoot = melee(a, dx, dy, PLACE + 12);
+      if (stand.error || shoot.error) { check_(`melee, ${label}`, false, stand.error ?? shoot.error); continue; }
+      const live = stand.rows.filter((r) => r.shown && r.eh > 0 && r.st === 1), near = live.filter((r) => r.tx >= 1 && r.tx <= 63);
+      check_(`melee, ${label}, the player stands: every picture draws the wraith (SEEN >= 0, DEPTH 64) and it does not move`,
+        near.length >= 40 && near.length === live.length && near.every((r) => r.drawn && r.depth === 64 && r.rx === dx && r.ry === dy), `${near.length} samples at depth 1..63, ${live.filter((r) => r.drawn).length} of ${live.length} drawn`);
+      const { hits, unseen } = hurtsOf(stand.rows);
       check_(`melee, ${label}: it hurts, and every hit is taken with the wraith drawn`, hits >= 5 && unseen === 0, `${hits} hits (health ${stand.rows[0].hp} -> ${stand.rows.at(-1).hp}), ${unseen} with it undrawn`);
-      const dead = shoot.rows.findIndex((r) => r.eh === 0);
+      const dead = shotDead(shoot.rows);
       const nearHits = shoot.rows.filter((r, i) => i > 0 && r.eh < shoot.rows[i - 1].eh && shoot.rows[i - 1].tx >= 1 && shoot.rows[i - 1].tx <= 63 && shoot.rows[i - 1].drawn).length;
       check_(`melee, ${label}, fire held: the wraith is shot dead, with hits that land while it is nearer than 64`, dead > 0 && nearHits >= 1 && shoot.rows[dead].hp > 0,
         `dead at sample ${dead}, health ${shoot.rows[Math.max(0, dead)].hp}, ${nearHits} of 3 hits on a picture with depth 1..63`);
