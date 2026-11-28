@@ -1,0 +1,15 @@
+| look | win moving swim % | win turn | win walk-only | lose moving | win moving flicker % |
+|---|---|---|---|---|---|
+| v4 | 19.45 | 17.19 | 21.38 | 16.87 | 6.15 |
+| hz | 19.67 | 17.28 | 21.72 | 17.06 | 6.15 |
+| near | 20.61 | 17.78 | 23.03 | 19.33 | 6.15 |
+| ceil | 20.16 | 17.46 | 22.47 | 17.37 | 6.15 |
+| fog | 21.09 | 17.97 | 23.77 | 19.61 | 6.15 |
+/home/charlie.day/Projects/Leap-IDE/.claude/worktrees/agent-a6ab80255d4637693/arcade/spike/ray-eval/l1/build/stills: 30 stills, sheet.png, strip.png
+/home/charlie.day/Projects/Leap-IDE/.claude/worktrees/agent-a6ab80255d4637693/arcade/spike/ray-eval/l1/build/ab-l1.html: 8 trials (v4 against each of 4 candidates, 2 times), page 346e5206fd25f19e
+billboard still: v4
+billboard still: hz
+billboard still: near
+billboard still: ceil
+billboard still: fog
+/home/charlie.day/Projects/Leap-IDE/.claude/worktrees/agent-a6ab80255d4637693/arcade/spike/ray-eval/l1/build/stills/billboards.png: rows v4, hz, near, ceil, fog; columns wraith 5, 2 and 1 cells ahead

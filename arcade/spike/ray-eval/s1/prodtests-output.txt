@@ -1,0 +1,11 @@
+== m8-runtime
+  FAIL  the reciprocal table: min(65535, floor(65536 / n)), n = 0..511  (511 differ)
+FAIL: runtime v4, pictures and boot (83 checks passed, 1 failed)
+== m8-runtime-regs
+PASS: runtime v4, register discipline (19 checks passed, 0 failed)
+== m8-runtime-api
+PASS: runtime v4, routines (13 checks passed, 0 failed)
+== m8-runtime-mem
+PASS: runtime v4, memory (34 checks passed, 0 failed)
+== m8-runtime-perf
+PASS: runtime v4, measured budgets (14 checks passed, 0 failed)

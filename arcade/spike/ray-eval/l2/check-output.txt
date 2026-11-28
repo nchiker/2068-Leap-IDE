@@ -1,0 +1,51 @@
+PASS  limit 6: the unpatched tree's runtime is byte-identical to production v4
+PASS  unpatched copy: 2400 renders equal the reference
+
+== variant A
+PASS  limit 1, E0: 2400 renders with a garbage window: 0 differ
+PASS  limit 1, walks and stills (compiled Vaults): 1787 frames, 0 differ
+  ray_render, cold, T: v4 -> variant (rise)
+  | list | colw | worst v4 | worst | rise | mean v4 | mean | rise | cast rise mean | draw rise mean / largest of any pose |
+  |---|---|---|---|---|---|---|---|---|---|
+  | m16 | 4 | 150,510 | 156,642 | +6,132 | 122,975 | 127,989 | +5,014 | +5,014 | +0 / 0 |
+  | m16 | 2 | 259,990 | 269,986 | +9,996 | 208,516 | 217,752 | +9,236 | +9,236 | +0 / 0 |
+  | m32 | 4 | 179,247 | 186,262 | +7,015 | 135,195 | 140,741 | +5,546 | +5,546 | +0 / 0 |
+  | m32 | 2 | 316,338 | 327,786 | +11,448 | 232,484 | 242,397 | +9,914 | +9,914 | +0 / 0 |
+  | vaults | 4 | 150,323 | 156,719 | +6,396 | 124,580 | 129,624 | +5,044 | +5,044 | +0 / 0 |
+  | vaults | 2 | 260,296 | 270,820 | +10,524 | 211,252 | 220,505 | +9,254 | +9,254 | +0 / 0 |
+PASS  limit 3: every worst and mean rise is within 10,000 T (4 px) / 20,000 T (2 px)
+PASS  limit 4, ROM: RT_END +58 B (581 B free after it); modules: ray +58
+PASS  limit 4, RAM: 6 B, $e1ae-$e1b3
+  reference statistics, colw 4:
+  m16: seams on 21.1 % of ray pairs; wall pixels changed 1.87 %; integer q against float u: 63 of 12800 rays differ; seam decisions unlike float geometry: 0 of 12400
+  m32: seams on 34.1 % of ray pairs; wall pixels changed 2.42 %; integer q against float u: 91 of 12800 rays differ; seam decisions unlike float geometry: 0 of 12400
+  vaults: seams on 21.8 % of ray pairs; wall pixels changed 1.87 %; integer q against float u: 103 of 12800 rays differ; seam decisions unlike float geometry: 0 of 12400
+  win walk: seams on 19.6 % of ray pairs; wall pixels changed 1.99 %; integer q against float u: 420 of 45440 rays differ; seam decisions unlike float geometry: 0 of 44020
+
+== variant B
+PASS  limit 1, E0: 2400 renders with a garbage window: 0 differ
+PASS  limit 1, walks and stills (compiled Vaults): 1787 frames, 0 differ
+  ray_render, cold, T: v4 -> variant (rise)
+  | list | colw | worst v4 | worst | rise | mean v4 | mean | rise | cast rise mean | draw rise mean / largest of any pose |
+  |---|---|---|---|---|---|---|---|---|---|
+  | m16 | 4 | 150,510 | 164,287 | +13,777 | 122,975 | 135,133 | +12,158 | +12,158 | +0 / 0 |
+  | m16 | 2 | 259,990 | 284,643 | +24,653 | 208,516 | 231,597 | +23,080 | +23,080 | +0 / 0 |
+  | m32 | 4 | 179,247 | 193,943 | +14,696 | 135,195 | 148,003 | +12,808 | +12,808 | +0 / 0 |
+  | m32 | 2 | 316,338 | 343,449 | +27,111 | 232,484 | 256,586 | +24,102 | +24,102 | +0 / 0 |
+  | vaults | 4 | 150,323 | 164,178 | +13,855 | 124,580 | 136,789 | +12,209 | +12,209 | +0 / 0 |
+  | vaults | 2 | 260,296 | 285,243 | +24,947 | 211,252 | 234,386 | +23,135 | +23,135 | +0 / 0 |
+FAIL  limit 3: every worst and mean rise is within 10,000 T (4 px) / 20,000 T (2 px)
+PASS  limit 4, ROM: RT_END +123 B (516 B free after it); modules: ray +123
+PASS  limit 4, RAM: 6 B, $e1ae-$e1b3
+  reference statistics, colw 4:
+  m16: seams on 35.2 % of ray pairs; wall pixels changed 3.39 %; integer q against float u: 63 of 12800 rays differ; seam decisions unlike float geometry: 95 of 12400
+  m32: seams on 51.5 % of ray pairs; wall pixels changed 4.23 %; integer q against float u: 91 of 12800 rays differ; seam decisions unlike float geometry: 94 of 12400
+  vaults: seams on 36.4 % of ray pairs; wall pixels changed 3.35 %; integer q against float u: 103 of 12800 rays differ; seam decisions unlike float geometry: 106 of 12400
+  win walk: seams on 33.2 % of ray pairs; wall pixels changed 3.62 %; integer q against float u: 420 of 45440 rays differ; seam decisions unlike float geometry: 775 of 44020
+
+== limit 2: seeded faults (the check must report differences)
+PASS  fault "variant B without the negO flip": detected, 1042 of 2400 renders differ (first: m16/4 pose 0 (333, 384, 8): 6 differences)
+PASS  fault "variant A, ray 0 allowed a seam": detected, 2400 of 2400 renders differ (first: m16/4 pose 0 (333, 384, 8): 34 differences)
+PASS  fault "variant B, ray 0 allowed a seam": detected, 2400 of 2400 renders differ (first: m16/4 pose 0 (333, 384, 8): 34 differences)
+
+1 checks FAILED

@@ -69,7 +69,7 @@ Consequences for the design:
 | Frame interrupt | at line 0; **dropped, not latched, if interrupts are disabled when it fires**; instantaneous | fires at frame end | C |
 | `$FF` bit 6 | checked at the frame boundary only | masks the interrupt | A |
 | Pixel area starts | line 40, T 32 of the frame (about 8,960 T after the interrupt) | n/a | B |
-| Contention | **none** | 48K pattern on `$4000-$7FFF` (its source: "TODO timex") | C: unknown on hardware |
+| Contention | **none** | 48K pattern on `$4000-$7FFF` (its source: "TODO timex") for opcode fetches and writes, but **not for data reads on the TS2068** (found 2026-11-27 from its source and a failed calibration: `arcade/spike/ray-eval/contention/`). Fuse 1.9.1 delays all of these with the 48K pattern and passed that calibration | C: unknown on hardware |
 | Rendering | per span, so mid-frame mode changes show | per scanline | B |
 
 * A display flip written inside the frame interrupt handler happens about 8,960 T before the first pixel line

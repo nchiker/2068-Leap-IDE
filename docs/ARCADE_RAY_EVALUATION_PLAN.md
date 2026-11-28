@@ -1,6 +1,6 @@
 # Ray engine evaluation plan: what frees memory, adds speed or improves the look, ranked; and a v5 fine-colour ray engine
 
-Written 2026-11-27. Status: PLAN, no experiment run. Inputs: `ARCADE_RAY_BASELINE.md`, `ARCADE_RAY_RUNBOOK.md`,
+Written 2026-11-27. Status: E0 (except contention), M4 and M1 done 2026-11-27 (section 9); the rest not run. Inputs: `ARCADE_RAY_BASELINE.md`, `ARCADE_RAY_RUNBOOK.md`,
 `~/Projects/Doom/docs/LEAP_ARCADE_LESSONS.md`. "v5" is a new runtime that casts rays in SCLD mode 2 (8x1 colour).
 
 This plan comes before runbook stages 2 to 5: experiments here are throwaway spikes, and only items that are then accepted get built
@@ -58,6 +58,7 @@ video 393; api 392; other 407. None of Doom's ray suggestions frees Leap memory 
 | S4 | Vaults logic profile by subsystem, then a chaser cap | PROC FRAME mean 19,436 / 19,190 | game and compiler only, no runtime bytes |
 | S5 | smaller rooms / shorter views | cast T per cell crossed, on Leap | a level design rule, not code |
 | S6 | sound tick cost | worst tick with music + effect | act only if it is a real share of the frame |
+| S7 | move `RAY_RAM` (DDA loop, row chain, multiply routines; 758 B) out of `$4000-$7FFF` | Fuse worst and mean on the E0 set (E0 contention) | added 2026-11-27. No gain on TSRun. Needs free uncontended RAM: M4 lists pieces of at most 768 B, from source reading, unproven. Competes with v5 for RAM |
 
 ### Look (in v4, attribute colour)
 | id | experiment | cost to report |
@@ -74,7 +75,8 @@ Starting point: runtime v2 already has a mode 2 picture definition, a JavaScript
 separate runtime, so it cannot slow or break v4 games. Each step ends with a stop / continue decision by the owner.
 
 **What it must settle**
-- Mode 2 uses both display files, so v4's page flipping goes. A back buffer needs about 4 KB (2 KB bitmap + 2 KB colour).
+- Mode 2 uses both display files, so v4's page flipping goes. A back buffer needs 3,072 B (1,536 bitmap + 1,536 colour) at 16 bytes a row;
+  Doom's layout uses two 2 KB planes. (Corrected from "about 4 KB" after M4.)
 - Doom keeps that buffer at `$D100` / `$F100`. In v4 those areas hold cell and glyph tables, the phase pool and other data, near variables,
   the map and the stack. The unshown attribute areas (`$5800-$5AFF`, `$7800-$7AFF`) are too small alone, `$5B00-$5DF5` holds v4's RAM
   routines, and `$5B00-$5FFF` / `$7B00-$7FFF` vanish while a bank is mapped.
@@ -85,7 +87,7 @@ separate runtime, so it cannot slow or break v4 games. Each step ends with a sto
 
 | step | work | continue only if |
 |---|---|---|
-| V0 | paper design from M4: RAM and ROM map, compiled-game limits, HUD and text in mode 2 (reuse v2's rules), what the language loses | a 4 KB buffer fits and Vaults' variables, map and code still fit; every lost limit is listed and accepted |
+| V0 | paper design from M4 (see its two-halves option): RAM and ROM map, compiled-game limits, HUD and text in mode 2 (reuse v2's rules), what the language loses | the 3,072 B buffer fits (and a kernel can use that layout) and Vaults' variables, map and code still fit; every lost limit is listed and accepted |
 | V1 | walls only: reference picture + Z80 spike with S1's cast, two walls per byte, back buffer + copy; E0 poses | bit exact, and worst walls + copy leaves at least 60,000 T of 234,752 for billboards, logic, HUD and sound |
 | V2 | presentation: straight to screen against back buffer, classified with `fine-check.mjs`, moving camera; under contention in Fuse / ZEsarUX | 0 broken frames apart from split writes and torn frames within the v2 fine contract's limit on TSRun; the contention result is reported |
 | V3 | billboards: first v4-style column scaling with colour; pre-scaled cells only if that misses | worst frame with 3 billboards + measured Vaults logic <= 234,752. If only <= 293,440 (12 frames/s), the owner decides |
@@ -124,3 +126,59 @@ the review of any surprising result go to the main session or the largest model.
 - Not built even in Doom: two inks per byte at 64 rays.
 - Straight-line weapon drawing: Vaults has no weapon picture; revisit if a game needs one.
 - Real hardware is untested; all results are emulator results.
+
+## 9. Results so far (2026-11-27; each re-run by the main session unless marked)
+- **E0 poses** (`arcade/spike/ray-eval/e0/RESULTS.md`): 400 poses per map and column width, cold caches. Worst `ray_render`, walls only:
+  4 px 150,510 (16x16) / 179,247 (32x32) / 150,323 (Vaults); 2 px 259,990 / 316,338 / 260,296. That is 16 to 19 % above the cold 16-pose
+  worst. At 2 px walls alone exceed the 234,752 T tick on all three. The 32x32 worsts also exceed `m8-runtime-perf.mjs`'s limits (174,350 /
+  299,200), which that test does not see. Worst found, not proven worst. The higher-model review of the search is NOT done.
+- **E0 look** (`arcade/spike/ray-eval/look/RESULTS.md`): v4 swim 19.45 % (win walk), 16.87 % (lose). Blind spot (agent's report, not re-run):
+  screen-fixed 1 or 2 px vertical stripes score 0. So swim is only a "not worse than v4" guard; the blind A/B decides. No billboards in these
+  tools yet (needed for L4). The A/B page check in headless Chrome was not re-run.
+- **E0 contention** (`contention/report-fuse.txt`; Fuse stage re-run from scratch, same report). Fuse 1.9.1 (the 48K delay pattern on
+  `$4000-$7FFF`; an emulator model, not hardware) passes every calibration limit. v4 walls cost 11 to 14 % more on average and 15 to 19 % more
+  at worst: 32x32 4 px 179,247 -> 213,606 T (21,146 T left in the tick). Mean extra on m32 4 px: 18,942 T stock; 1,739 with only screen writes
+  contended; 16,475 with only `RAY_RAM` contended. ZEsarUX fails a calibration limit (agent's finding from its source: no data-read delay on
+  the TS2068) and is not counted. So ZEsarUX contention figures, Doom's included, may be low.
+- **M1** (`arcade/spike/ray-eval/mem/RESULTS.md`): PASS. Free in one piece 639 -> 5,809 B (+5,170; stage 2). The "798 free" of section 4 includes
+  159 B of gaps below `$0100`. Six ray suites pass; Vaults view-on screens and state identical. The title loses its five 2D sprites.
+  `m14-runtime-mode` does not pass (it checks the removed phase pool): adopting needs an adapted test, a second published v4 and a linker
+  choice. No full verify, mutants or other emulators.
+- **M4** (`arcade/spike/ray-eval/mem/RAM-AUDIT.md`; source reading plus watches, not re-checked): no contiguous 4 KB in mode 2 without cutting
+  the game area to 8 KB (Vaults is 12,316 B). Two 1,536 B halves at `$5800` and `$7800`, with the ray RAM routines moved, fit on paper.
+- M3 is not needed now; M2 waits.
+- **L1** attribute bands (`l1/`, candidates `hz`, `near`, `ceil`, `fog`): all meet the L1 contract limits (check re-run). Free per frame (T differs
+  on 0 of 2,400 poses), ROM +35 B, RAM 0. Swim is worse for all four: 19.67 / 20.61 / 20.16 / 21.09 against 19.45. So under section 2 none
+  counts as a look gain unless the owner replaces the swim rule. The table is fixed in the runtime. Owner's blind A/B (2026-11-27, told in
+  words): no preference. So REJECT: not a look gain.
+- **L2** seams (`l2/`): A (cell, face) ROM +58 B, mean rise about 5,000 to 5,600 T at 4 px, swim 19.52 (misses by 0.07). B (also half cells)
+  ROM +123 B, fails the speed limit (check re-run), swim 19.76. By the limits as written: both REJECT unless the owner replaces them.
+- L1 and L2 write-ups: there is no RESULTS.md; the evidence is `CONTRACT.md`, `check-output.txt` and `swim-output.txt` in each folder.
+- **S3** near billboards (`s3/`; prototype re-run, the first measurement script not): added T for one wraith at tx <= 256: 72.3k (4 px),
+  126.0k (2 px); a 32x32 at that range 238.9k / 436.6k (more than a whole tick by itself). Prototype C caps the drawn size (`hgt` 32 or 24, so
+  enemies stop growing at about 1.5 or 2 cells): +6 B ROM, 0 RAM, bit exact against its reference. Win run worst `ray_render` 222,788 ->
+  189,117 / 177,426; play ticks over budget 6 -> 0 / 0. The lose run barely changes (6 over remain). `BB_TAB` differs on 3 / 9 real frames, so
+  a shot could resolve differently. Speed limit PASS; status OPEN (look and gameplay are the owner's call). Measured on v4 WITHOUT the near
+  fix: re-measure with it. 8 px grid for near sprites: estimate only, not built.
+- **S4** Vaults logic (`s4/`; checks and measurements re-run): `PROC FRAME` play mean 19,300 (win) / 15,331 (lose). No variant lowers a mean
+  by 5,000 T. W2, W3 (chaser caps) and M1 (one enemy move per tick) pass on the forced fight's worst tick only (about -7.3k), and all three
+  change gameplay (e.g. win run final health 20 -> 100 / 60 / 80). The agent judges W2/W3's pass weak. S1 (the `SHOOT` divide) fails. Status:
+  OPEN for M1, low value; the others not recommended. In the forced fight billboard drawing, not logic, dominates (`ray_render` up to 532k).
+- **S1** exact cast (`s1/RESULTS.txt`; done with Opus; all checks re-run, same results): **GAIN, ADOPT candidate.** Same pictures as v4's reference
+  on the 2,400 E0 renders, 12,144 more Z80 frames and a 1,000,000-frame JS model sweep. `ray_render` on m32 4 px: worst 179,247 -> 151,690,
+  mean 135,195 -> 120,628; no pose slower. 2 px m32 worst 316,338 -> 263,011 (still over the tick). Fuse m32 4 px worst 213,606 -> 175,455.
+  ROM +138 B, 501 B free on the STOCK build (no M1 needed); 256 B of table RAM and 6 B of variables freed; no undocumented opcodes; IX / IY
+  used inside `ray_render` only. Interrupt injection passes; mutants 36 of 37 (the miss argued equivalent, argument not re-checked). v4 suites:
+  one expected failure (`m8-runtime` checks v4's reciprocal table layout, which S1 splits). Not done: whole Vaults ticks, billboard timing,
+  billboard mutants, production tests adapted. Re-run on any poses the E0 review adds (`s1/perf.mjs --poses FILE.json`).
+  S7 (`RAY_RAM` out of contended memory) is worth less with S1 but still large under Fuse (S1 `code-moved` table).
+- **Owner decision 2026-11-27 (S1b):** pictures may change by what Doom's reciprocal rule changes (the S1 agent measured 1.38 % of rays on its
+  model sweep, 8.6 % of ray distances) if that makes the cast faster. This replaces "same pictures as v4" for that rule only. The speed gain
+  over S1 is NOT yet measured; S1's note says its inline decode already recovers most of what Doom's direct lookup would save.
+- **E0 review** (`e0-review/REVIEW.md`; Opus; stopped early at the owner's request; not re-run): no flaw found in the harness. Only the three
+  2 px lists were re-searched: nothing above the recorded worst total or cast (one draw pose +23 T). Good enough for rough before / after
+  figures; for a different cast expect the set's worst to be about 0.1 to 1.3 % low.
+- **Owner 2026-11-27: less testing.** Function first; changes that play well are fine. Build in one pass with one check at the end. This
+  replaces sections 1, 4 and 6 where they ask for more. Opus's recommended package (estimates marked in the S1 recommendation, not in this
+  file): S1, the near-sprite size cap, the DDA loop and multiply routines in uncontended RAM; Doom's reciprocal rule left out. Awaiting the
+  owner's go and cap choice. Catch for step 3: `$CD80-$CDFF` is part of `NV_POOL_A` (2D sprites with the view off).

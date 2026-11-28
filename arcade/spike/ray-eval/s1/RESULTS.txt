@@ -1,0 +1,118 @@
+S1 RESULTS: Doom's "difference DDA" cast in a copy of runtime v4
+=====================================================================
+Branch ray-s1 (from ray-eval). Contract: CONTRACT.md, committed (843b4cd) before any measurement of the new cast; its limits were not
+changed afterwards. All figures are emulator figures: TSRun exact T (interrupts off, no contention) and Fuse 1.9.1's contention model.
+No real TS2068. Walls only (no billboards), cold caches, as E0.
+
+VERDICT (contract (b)): GAIN. Same pictures on every check. On m32 at 4 px the mean falls by 14,567 T and the worst by 27,557 T (limit
+5,000), and no (list, colw) gets slower in worst or mean; in fact no single pose of the 2,400 E0 renders is slower. It fits the stock ROM
+(501 B free, against 639 in v4) and needs no new RAM.
+
+1. WHAT WAS BUILT (s1/ray.asm, a copy of arcade/runtime/v4/ray.asm, plus a patch of raybb.asm's recip_a; switches at its top)
+ a. The difference DDA (Doom spike H, item 3): one accumulator in the loop, IX = diff = sdx - sdy; diff < 0: x step, ADD IX,DE (dx); else
+    y step, ADD IX,BC (-dy); the carry of the add selects the next block. The deltas are registers, so nothing is patched per ray (v4 patches
+    four immediates a ray); the step opcodes are still patched per quadrant (v4's dda_patch). Leap's map is kept: stride 32 at $EA00. An x
+    step is INC L / DEC L; a y step is L +- 32 with the carry into H. Steps: x 58 T, y 65 T (v4: 82 / 104).
+ b. The hit distance: sdx is kept in IY (ADD IY,DE on every x step: 15 T); x hit: perp = IY; y hit: perp = IY - IX. Doom's
+    "sd0 + (k - 1) delta" multiply by the cell count was not built (it is needed only if the IY add is dropped; not measured).
+ c. S1_RECIP: the reciprocal table split by byte and indexed by the low byte of w >> 4 (n = 128..383 is named by its low byte), so a
+    lookup is a nibble swap and two loads (64 T, v4's RLOOK 93 T). RECIP[0..127] stays as words for the billboards' recip_a. Same 1 KB
+    region, $C600-$C6FF no longer used.
+ d. S1_FAST: axes with e = 0 (|v| >= 2048, 68 % of the axes) are decoded inline in ray_one: no call to axis, no multiplier load, no sign or
+    class test. The other axes go through v4's axis unchanged (normalisation, step cap, saturation).
+ e. A first side distance above 32,767 is clamped to $7Fxx (v = 0: $7FFF), so diff fits 16 signed bits (contract (a) 2).
+ Rejected after measuring (switch S1_MUL8, off): Doom's 8-bit first-step multiply path for deltas below 512. It saves cast time but each
+    cold frame's routine generation costs about 3,860 T more: on the final build m32 4 px mean -12,092 instead of -14,567 (worse),
+    m32 2 px mean -27,998 instead of -29,099 (worse); only the 2 px worsts improve (m32 -55,339 instead of -53,327). ROM +87 B, RAY_RAM +222 B.
+    A fixed-slot generator (Doom's) might change this; not built.
+ No undocumented opcodes (no IXH/IXL/IYH/IYL; Doom's IXL/IYL use was for its seams, not needed here), so no documented-alternative cost.
+
+2. SAME PICTURES (contract (a)): all 0 differences
+ - E0 set, 2,400 renders (3 lists x 400 poses x colw 4/2), cold, window and ray arrays pre-filled with garbage: window bytes, RAY_HHR /
+   PIR / DISTL / DISTH, attributes, DDA step count all equal m8-common's reference (perf-output.txt).
+ - Z80 sweep, 12,144 frames (1,000 random poses + all 256 angles from 4 positions, per list and colw), plus the table check: every byte of
+   the split reciprocal table, RECIP[0..127], HGT, COS and the map equals the reference (sweep-z80-output.txt).
+ - JS model of the new algorithm vs castFrame: 1,000,000 frames, 48,000,000 rays, 3 maps + 4 random 32x32 maps, colw 4 and 2: 0
+   differences. Invariants asserted on every ray: largest |diff| 32,767; rays with a clamped axis 249,020, and on them the other axis' side
+   distance reached at most 7,710 (the argument needs < 32,512); smallest larger |component| 2,891 (sweep-model-output.txt).
+ - Near-axis rays: treated exactly as v4 (v4's own axis code for e > 0), so no near-axis difference exists to report.
+ - For information (contract (a) 4): Doom's own delta rule (RECIP[|v| >> 4], no exponent) would change the pixels of 1.38 % of rays (in
+   37 % of frames) and the distances of 8.6 % of rays. So "Doom's exact cast" is exact against Doom's reference, not against Leap's: the port
+   keeps Leap's per-axis rule, and the inline decode (d) recovers most of what Doom's direct lookup would save.
+ - Production v4 tests run once, unchanged, in the S1 tree (prodtests-output.txt): m8-runtime 83 of 84 (the failure is its check of v4's
+   interleaved reciprocal layout, which S1 splits on purpose; billboards, whole games and walls pass), m8-runtime-regs 19/19 (an interrupt
+   at every instruction boundary of the ray code, a sound effect playing), m8-runtime-api 13/13, m8-runtime-mem 34/34, m8-runtime-perf 14/14.
+
+3. SPEED, TSRun, E0 set, cold (perf-output.txt; v4 = arcade/build/v4, which a v4 tree reproduces exactly: perf-v4tree-control.txt)
+ | list | colw | v4 worst / mean | S1 worst / mean | change worst / mean | cast per ray v4 -> S1 |
+ | m16    | 4 | 150,510 / 122,975 | 132,094 / 112,253 | -18,416 / -10,722 | 2,434 -> 2,099 |
+ | m16    | 2 | 259,990 / 208,516 | 224,229 / 187,054 | -35,761 / -21,462 | 2,431 -> 2,095 |
+ | m32    | 4 | 179,247 / 135,195 | 151,690 / 120,628 | -27,557 / -14,567 | 2,808 -> 2,352 |
+ | m32    | 2 | 316,338 / 232,484 | 263,011 / 203,385 | -53,327 / -29,099 | 2,803 -> 2,348 |
+ | vaults | 4 | 150,323 / 124,580 | 133,884 / 113,504 | -16,439 / -11,076 | 2,477 -> 2,131 |
+ | vaults | 2 | 260,296 / 211,252 | 226,402 / 189,121 | -33,894 / -22,131 | 2,474 -> 2,128 |
+ Setup and wall draw are unchanged (the same code). Mean T per ray on m32 4 px, v4 -> S1: DDA 857 -> 575, axis 481 -> 185, ray_one glue
+ 478 -> 594 (the inline decode moved here), first-step multiplies 318 -> 318, hit 496 -> 502, cast loop 178 -> 178.
+ What each part gave (m32 4 px mean, cumulative; perf-loop-only.txt, perf-no-fast.txt): difference DDA alone -8,077; + split table and
+ lookup -10,893; + inline decode -14,567. Compared with the contract's guess (about -8,000 at 4 px): more, because of (c) and (d).
+ Against Doom (1,436 T a ray on 32x32): S1 is 2,352. The rest is mostly Leap's own work counted in "cast": the method B column record in
+ hit_c (about 250 T a ray), the per-axis normalisation for e > 0, v4's memory-held ray directions, and the IY add per x step.
+ 2 px on 32x32 still exceeds the 234,752 T tick at the worst found (263,011; mean 203,385). At 2 px on Vaults: 226,402 worst, walls only.
+
+ The new cast's own worst poses (search.mjs; search-output.txt, search-s1.json): exact S1 T of the E0 set + 2,000 random poses per
+ (list, colw), then E0's hill climb from the 12 best. Worst found: m16 4 px 132,119; m16 2 px 224,463; m32 4 px 152,179 at (7487, 3007,
+ 148); m32 2 px 263,011; vaults 4 px 133,884; vaults 2 px 226,747 (0 to 489 T above the E0 set's worst). v4 on those poses is 15,000 to
+ 48,000 T higher. Not E0's full search (no model pass over every cell x fraction x angle): worst found, not proven worst.
+ Re-running on extra poses (for example from the E0 review): node perf.mjs --poses FILE.json (same file shape as e0/poses.json).
+
+4. FUSE (contention model; fuse-output.txt; the contention/ harness and limits, unchanged, run on the S1 build; all TSRun per-sample checks
+   and all Fuse pictures ok; 400 poses x 8 phases per list and colw). v4 figures are contention/report-fuse.txt table A.
+ | list | colw | v4 stock Fuse worst / mean | S1 stock Fuse worst / mean | change |
+ | m16    | 4 | 175,204 / 138,409 | 151,642 / 125,579 | -23,562 / -12,830 |
+ | m16    | 2 | 299,329 / 231,412 | 253,373 / 205,869 | -45,956 / -25,543 |
+ | m32    | 4 | 213,606 / 154,137 | 175,455 / 136,057 | -38,151 / -18,080 |
+ | m32    | 2 | 373,313 / 262,434 | 300,565 / 226,338 | -72,748 / -36,096 |
+ | vaults | 4 | 174,914 / 140,370 | 153,692 / 127,142 | -21,222 / -13,228 |
+ | vaults | 2 | 299,354 / 234,885 | 254,837 / 208,468 | -44,517 / -26,417 |
+ The gain is larger under contention because the DDA loop (in RAY_RAM, $5B00+, contended) makes fewer accesses. Hot code and tables:
+ DDA loop and multiply routines at $5B00-$5DF2 (contended, as v4); split reciprocal table at $C300-$C5FF, ray arrays, map $EA00 and
+ V4VARS uncontended. With RAY_RAM moved to $B800 ("code-moved", S7's question) S1 is within about 1,700-2,000 T of its TSRun figures
+ (m32 4 px 153,673 / 122,365); that variant moves RAM S1 does not have a place for, so it is information only.
+
+5. COST
+ - ROM: ray module 4,610 -> 4,748 B (+138); runtime 15,883 of 16,384, 501 B free (stock v4 639). Fits the STOCK build; no M1 cut needed.
+ - RAM: RAY_RAM $5B00-$5DF2 (755 B, v4 758); reciprocal region uses 768 of its 1,024 B ($C600-$C6FF freed); R_DX, R_DY, R_SDX (6 B of
+   V4VARS) unused; nothing new.
+ - Registers: IX and IY are used inside ray_render (which saves and restores them, as v4); the alternate set as v4. No DI or EI. SP balanced.
+ - Page-per-row map: not measured. On paper a y step would go from 65 to about 43 T (about 100 T a ray on m32, about 3,000 T a frame at
+   4 px), but it needs 32 page-aligned rows (8 KB of address space), which M4's RAM audit says is not there; the stride-32 map kept most of
+   the gain, so the plan's condition for measuring it is not met.
+
+6. INTERRUPTS (irq-output.txt): the real IM 1 ISR entered (irqZ80) at seeded random boundaries inside ray_render, 360 frames, 40,679
+   interrupts (4,824 inside the DDA loop), with all registers random at entry, the sound tick active in half the frames (SND_TICK pushes
+   BC/DE/HL and reads records), V_SYNC busy / ready / request 0 / 1, scratch random, and 1 in 8 injections at the very next instruction
+   after an ISR returns: pictures and ray arrays exact, IX / IY / alternates / SP kept, V_FRAMES counted every interrupt. Self-test: an ISR
+   that changes IX, IY, A or F once inside the DDA loop makes the run fail (all four detected).
+
+7. MUTANTS AND SEEDED FAULT (mutants-output.txt, mutants.mjs written before the runs)
+ - Seeded fault (the y step's page carry dropped): caught by the E0 set. The unchanged build passes every check.
+ - 37 mutants on the new code: 36 caught (33 in the batch, 3 run singly after two batch mutants were refused because their patch text had
+   become ambiguous when RLOOKF duplicated RLOOK2; they were re-targeted, not dropped); 0 missed except one: "HITY: OR A before SBC
+   removed", which is equivalent (HITY is reached only through dda_hy, right after OR A, so the carry is always 0). Most are caught by the
+   E0 set; two table mutants (one on an entry no ray reads) only by the table check.
+ - A real bug of mine was caught on the way: the first inline decode took v = -2048..-2047 (H = $F8) as e = 0; the E0 set caught it
+   (2,707 failed checks); it is now a mutant.
+ - Not covered by my mutant checks: billboards (recip_a's patch); those paths were checked only by the one run of m8-runtime.mjs.
+
+8. WHAT IS UNPROVEN
+ - Real hardware; whether Fuse's model is the TS2068's.
+ - Whole Vaults ticks, billboards in E0-style timing, 2 px look decisions: not measured here.
+ - Worst poses are worst FOUND (shorter search than E0's).
+ - The JS model and the Z80 share the reference's tables; a wrong table rule would be invisible to both (the reference rules).
+ - The clamp argument is checked by sweeps and assertions on ~48 M rays and argued from geometry, not machine-proved for every pose.
+
+9. RE-RUN
+ git submodule update --init tsrun; node arcade/tools/build-runtime-v4.mjs; then in arcade/spike/ray-eval/s1:
+ sh rerun.sh A (perf of all variants, Z80 sweep, interrupts, mutants, bytes); sh rerun.sh B (Fuse, search); node sweep-model.mjs 1000000;
+ node prodtests.mjs; node mulcheck.mjs (every generated multiply routine against floor(m DE / 256)). Each script builds its own throwaway
+ tree under build/ (git-ignored) and removes it on exit.

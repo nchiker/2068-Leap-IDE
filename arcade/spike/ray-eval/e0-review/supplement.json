@@ -1,0 +1,5 @@
+{ "version": 1, "note": "E0 review: poses worse than the e0 set's worst (exact TSRun, cold). Re-run: node rerun.mjs",
+"poses": {
+"vaults/2": [
+{"x":3398,"y":5064,"a":217,"metric":"draw","why":"full fraction sweep (sweep.mjs)","expect":{"draw":53787}}
+]}}
