@@ -1,0 +1,168 @@
+S4 profile of the unchanged vaults.arc (production compiler and runtime v4, TSRun, interrupt time excluded, no contention)
+
+PASS  win: the PROC parts sum to PROC FRAME on every tick (0 bad); PROC FRAME and the whole tick equal arcade-m8-vaults-perf.mjs's on every tick (0 differ)
+win run, play ticks: 1400 ticks.  PROC FRAME mean 19,300, worst 37,895 (tick 1326)
+| PROC (exclusive) | mean T | worst T | in the worst tick | ticks it runs | most calls in a tick |
+|---|---|---|---|---|---|
+| PLAY.MOVEPLAYER | 5,757 | 11,119 | 9,361 | 1400 | 1 |
+| PLAY.MOVEEN | 4,415 | 8,693 | 6,913 | 1218 | 3 |
+| PLAY.ENEMIES | 3,729 | 5,688 | 4,337 | 1399 | 1 |
+| PLAY.PICKUPS | 2,646 | 6,467 | 5,335 | 1400 | 1 |
+| READIN | 593 | 602 | 593 | 1400 | 1 |
+| PLAY.PLAYTICK | 538 | 538 | 538 | 1400 | 1 |
+| PLAY.EFFECTS | 464 | 1,185 | 254 | 1400 | 1 |
+| (entry stub) | 290 | 335 | 301 | 1400 | 0 |
+| PLAY.FRAME | 229 | 229 | 229 | 1400 | 1 |
+| COUNT | 181 | 201 | 201 | 1400 | 1 |
+| PLAY.SHOOT | 149 | 4,012 | 141 | 1399 | 1 |
+| HUDTICK | 138 | 5,020 | 823 | 1400 | 1 |
+| MSGPRINT | 81 | 8,883 | 8,739 | 14 | 1 |
+| HPBAR | 64 | 7,333 | 0 | 13 | 1 |
+| PLAY.HURTME | 16 | 1,717 | 0 | 48 | 1 |
+| GEMROW | 8 | 3,547 | 0 | 3 | 1 |
+| PLAY.WIN | 1 | 1,826 | 0 | 1 | 1 |
+| PLAY.SAY | 1 | 130 | 130 | 7 | 1 |
+
+win run, play ticks, by runtime routine (200 T mean and more): 1400 ticks.  PROC FRAME mean 19,300, worst 37,895 (tick 1326)
+| runtime routine | mean T | worst T | in the worst tick | ticks it runs |
+|---|---|---|---|---|
+| (game code) | 13,623 | 21,872 | 17,719 | 1400 |
+| RT_FXMUL | 2,020 | 4,648 | 4,398 | 870 |
+| RT_KEYDOWN | 1,205 | 1,205 | 1,205 | 1400 |
+| RT_WALL | 926 | 1,728 | 1,728 | 1356 |
+| RT_VIEW | 296 | 296 | 296 | 1400 |
+| RT_SHOWF | 213 | 609 | 203 | 999 |
+| RT_STICK | 202 | 204 | 202 | 1400 |
+
+win run, the other 36 ticks (title, demo, end screens, scene changes): PROC FRAME mean 24,691, worst 666,674
+  the five costliest: tick 17 666,674 (scene 0 -> 2, st 0 -> 1), tick 1 23,417 (scene 0 -> 0, st 0 -> 0), tick 2 22,576 (scene 0 -> 0, st 0 -> 0), tick 1419 15,306 (scene 2 -> 2, st 2 -> 2), tick 1420 15,084 (scene 2 -> 2, st 2 -> 2)
+
+PASS  lose: the PROC parts sum to PROC FRAME on every tick (0 bad); PROC FRAME and the whole tick equal arcade-m8-vaults-perf.mjs's on every tick (0 differ)
+lose run, play ticks: 335 ticks.  PROC FRAME mean 15,331, worst 25,643 (tick 288)
+| PROC (exclusive) | mean T | worst T | in the worst tick | ticks it runs | most calls in a tick |
+|---|---|---|---|---|---|
+| PLAY.MOVEPLAYER | 5,183 | 9,695 | 1,977 | 335 | 1 |
+| PLAY.ENEMIES | 3,825 | 5,536 | 5,476 | 335 | 1 |
+| PLAY.PICKUPS | 2,891 | 3,978 | 2,999 | 335 | 1 |
+| PLAY.MOVEEN | 623 | 3,001 | 2,994 | 78 | 1 |
+| READIN | 593 | 593 | 593 | 335 | 1 |
+| PLAY.PLAYTICK | 538 | 538 | 538 | 335 | 1 |
+| PLAY.EFFECTS | 407 | 551 | 491 | 335 | 1 |
+| (entry stub) | 291 | 318 | 301 | 335 | 0 |
+| PLAY.FRAME | 229 | 229 | 229 | 335 | 1 |
+| HPBAR | 202 | 7,102 | 7,102 | 10 | 1 |
+| COUNT | 181 | 201 | 201 | 335 | 1 |
+| HUDTICK | 167 | 3,405 | 884 | 335 | 1 |
+| PLAY.SHOOT | 141 | 141 | 141 | 334 | 1 |
+| PLAY.HURTME | 56 | 1,764 | 1,717 | 55 | 1 |
+| PLAY.LOSE | 5 | 1,651 | 0 | 1 | 1 |
+
+lose run, play ticks, by runtime routine (200 T mean and more): 335 ticks.  PROC FRAME mean 15,331, worst 25,643 (tick 288)
+| runtime routine | mean T | worst T | in the worst tick | ticks it runs |
+|---|---|---|---|---|
+| (game code) | 10,650 | 17,162 | 17,162 | 335 |
+| RT_FXMUL | 1,728 | 4,648 | 0 | 177 |
+| RT_KEYDOWN | 1,205 | 1,205 | 1,205 | 335 |
+| RT_WALL | 376 | 1,008 | 144 | 242 |
+| RT_VIEW | 296 | 296 | 296 | 335 |
+| RT_STICK | 202 | 202 | 202 | 335 |
+
+lose run, the other 57 ticks (title, demo, end screens, scene changes): PROC FRAME mean 41,705, worst 667,786
+  the five costliest: tick 352 667,786 (scene 0 -> 2, st 3 -> 1), tick 17 666,674 (scene 0 -> 2, st 0 -> 1), tick 337 665,411 (scene 2 -> 0, st 3 -> 3), tick 338 24,015 (scene 0 -> 0, st 3 -> 3), tick 1 23,417 (scene 0 -> 0, st 0 -> 0)
+
+both runs (2), play ticks: 1735 ticks.  PROC FRAME mean 18,534, worst 37,895 (tick 1326)
+| PROC (exclusive) | mean T | worst T | in the worst tick | ticks it runs | most calls in a tick |
+|---|---|---|---|---|---|
+| PLAY.MOVEPLAYER | 5,646 | 11,119 | 9,361 | 1735 | 1 |
+| PLAY.ENEMIES | 3,748 | 5,688 | 4,337 | 1734 | 1 |
+| PLAY.MOVEEN | 3,683 | 8,693 | 6,913 | 1296 | 3 |
+| PLAY.PICKUPS | 2,693 | 6,467 | 5,335 | 1735 | 1 |
+| READIN | 593 | 602 | 593 | 1735 | 1 |
+| PLAY.PLAYTICK | 538 | 538 | 538 | 1735 | 1 |
+| PLAY.EFFECTS | 453 | 1,185 | 254 | 1735 | 1 |
+| (entry stub) | 290 | 335 | 301 | 1735 | 0 |
+| PLAY.FRAME | 229 | 229 | 229 | 1735 | 1 |
+| COUNT | 181 | 201 | 201 | 1735 | 1 |
+| PLAY.SHOOT | 148 | 4,012 | 141 | 1733 | 1 |
+| HUDTICK | 144 | 5,020 | 823 | 1735 | 1 |
+| HPBAR | 91 | 7,333 | 0 | 23 | 1 |
+| MSGPRINT | 66 | 8,883 | 8,739 | 14 | 1 |
+| PLAY.HURTME | 23 | 1,764 | 0 | 103 | 1 |
+| GEMROW | 6 | 3,547 | 0 | 3 | 1 |
+| PLAY.WIN | 1 | 1,826 | 0 | 1 | 1 |
+| PLAY.LOSE | 1 | 1,651 | 0 | 1 | 1 |
+| PLAY.SAY | 1 | 130 | 130 | 7 | 1 |
+
+---- the forced fight (FIGHT: five wraiths awake from the start, health and wraiths restored every tick) ----
+arena a0near: player (6528, 7040) angle 0; posts (6528, 6784) (6528, 7552) (6784, 7040) (6784, 7296) (7040, 7040)
+arena a0far: player (6528, 7040) angle 0; posts (6272, 7808) (6272, 6528) (7040, 6528) (7040, 7296) (6528, 6016)
+arena a1near: player (6528, 4480) angle 64; posts (6528, 4736) (6528, 4992) (6528, 3968) (6784, 4224) (6272, 4736)
+arena a1far: player (6528, 4480) angle 64; posts (6784, 4992) (7296, 4224) (6784, 3968) (6016, 3968) (6272, 4736)
+arena a2near: player (1152, 6528) angle 128; posts (640, 6528) (1408, 6528) (1152, 6272) (896, 6528) (896, 6272)
+arena a2far: player (1152, 6528) angle 128; posts (1408, 6784) (1664, 6272) (1664, 7040) (640, 6528) (1408, 6272)
+arena a3near: player (1664, 4480) angle 192; posts (2176, 4480) (1664, 4736) (1920, 4736) (1408, 4736) (1408, 4480)
+arena a3far: player (1664, 4480) angle 192; posts (1408, 4736) (1152, 4992) (1408, 4992) (2432, 4224) (1920, 4736)
+
+| arena / script | play ticks | PROC FRAME mean | worst | whole tick median | worst | over 234,752 | ray_render worst | health lost per 100 ticks |
+|---|---|---|---|---|---|---|---|---|
+| a0near stand | 203 | 22,536 | 33,127 | 148,321 | 514,603 | 12 | 239,956 | 84 |
+| a0near turn | 203 | 22,473 | 33,144 | 155,874 | 524,003 | 7 | 272,615 | 84 |
+| a0near walk | 203 | 26,412 | 43,785 | 183,617 | 576,756 | 81 | 525,476 | 59 |
+| a0far stand | 203 | 22,025 | 32,601 | 148,192 | 419,651 | 1 | 196,818 | 74 |
+| a0far turn | 203 | 22,056 | 32,656 | 156,094 | 425,771 | 6 | 229,902 | 74 |
+| a0far walk | 203 | 26,145 | 42,664 | 190,229 | 582,072 | 79 | 531,913 | 59 |
+| a1near stand | 203 | 22,509 | 34,971 | 152,553 | 497,410 | 18 | 277,448 | 84 |
+| a1near turn | 203 | 22,446 | 33,233 | 143,474 | 516,653 | 3 | 265,394 | 84 |
+| a1near walk | 203 | 26,625 | 53,713 | 186,716 | 543,626 | 86 | 496,383 | 69 |
+| a1far stand | 203 | 22,234 | 39,368 | 152,567 | 448,526 | 6 | 250,757 | 79 |
+| a1far turn | 203 | 22,247 | 38,188 | 144,116 | 455,225 | 3 | 227,590 | 79 |
+| a1far walk | 203 | 26,332 | 43,818 | 183,379 | 547,213 | 74 | 495,900 | 64 |
+| a2near stand | 203 | 22,553 | 33,232 | 142,764 | 440,159 | 13 | 237,456 | 84 |
+| a2near turn | 203 | 22,490 | 33,287 | 151,334 | 464,410 | 7 | 273,130 | 84 |
+| a2near walk | 203 | 26,489 | 44,688 | 186,299 | 541,695 | 77 | 494,450 | 64 |
+| a2far stand | 203 | 22,459 | 33,208 | 142,846 | 411,421 | 1 | 188,473 | 84 |
+| a2far turn | 203 | 22,465 | 33,263 | 151,573 | 415,813 | 5 | 250,236 | 84 |
+| a2far walk | 203 | 26,501 | 43,979 | 179,207 | 547,937 | 64 | 497,872 | 64 |
+| a3near stand | 203 | 22,511 | 33,167 | 134,414 | 402,691 | 1 | 109,405 | 84 |
+| a3near turn | 203 | 22,609 | 33,222 | 153,278 | 407,312 | 3 | 251,598 | 84 |
+| a3near walk | 203 | 26,514 | 43,227 | 169,238 | 552,756 | 73 | 502,034 | 64 |
+| a3far stand | 203 | 22,374 | 33,232 | 134,388 | 403,083 | 1 | 109,293 | 84 |
+| a3far turn | 203 | 22,563 | 33,924 | 153,970 | 406,474 | 9 | 255,106 | 84 |
+| a3far walk | 203 | 26,402 | 44,448 | 169,483 | 544,745 | 71 | 497,792 | 59 |
+
+the whole fight set: 4872 ticks.  PROC FRAME mean 23,749, worst 53,713 (tick 60)
+| PROC (exclusive) | mean T | worst T | in the worst tick | ticks it runs | most calls in a tick |
+|---|---|---|---|---|---|
+| PLAY.MOVEEN | 6,550 | 9,022 | 8,023 | 4872 | 3 |
+| PLAY.ENEMIES | 5,967 | 9,266 | 8,117 | 4872 | 1 |
+| PLAY.MOVEPLAYER | 3,817 | 9,715 | 6,863 | 4872 | 1 |
+| PLAY.PICKUPS | 2,862 | 4,118 | 2,937 | 4872 | 1 |
+| PLAY.SHOOT | 998 | 13,412 | 13,261 | 4872 | 1 |
+| PLAY.PLAYTICK | 654 | 654 | 654 | 4872 | 1 |
+| READIN | 602 | 602 | 602 | 4872 | 1 |
+| HPBAR | 499 | 6,757 | 6,589 | 368 | 1 |
+| PLAY.EFFECTS | 450 | 1,245 | 551 | 4872 | 1 |
+| HUDTICK | 353 | 3,104 | 884 | 4872 | 1 |
+| (entry stub) | 322 | 335 | 318 | 4872 | 0 |
+| PLAY.FRAME | 229 | 229 | 229 | 4872 | 1 |
+| PLAY.HURTME | 190 | 1,787 | 1,752 | 3720 | 3 |
+| COUNT | 181 | 201 | 201 | 4872 | 1 |
+| PLAY.HITEN | 76 | 2,732 | 2,732 | 136 | 1 |
+
+the whole fight set, by runtime routine (200 T mean and more): 4872 ticks.  PROC FRAME mean 23,749, worst 53,713 (tick 60)
+| runtime routine | mean T | worst T | in the worst tick | ticks it runs |
+|---|---|---|---|---|
+| (game code) | 16,761 | 29,929 | 29,929 | 4872 |
+| RT_HIT | 1,784 | 3,078 | 2,052 | 3753 |
+| RT_KEYDOWN | 1,205 | 1,205 | 1,205 | 4872 |
+| RT_FXMUL | 920 | 4,648 | 2,324 | 1624 |
+| RT_WALL | 655 | 1,584 | 1,440 | 4872 |
+| RT_SHOWF | 527 | 1,218 | 1,015 | 4872 |
+| RT_PLAY | 375 | 4,152 | 4,152 | 1137 |
+| RT_VIEW | 296 | 296 | 296 | 4872 |
+| RT_DIV | 234 | 8,000 | 8,000 | 537 |
+| RT_STICK | 204 | 204 | 204 | 4872 |
+
+the worst fight tick: a1near/walk tick 60: {"PLAY.FRAME":1,"READIN":1,"COUNT":1,"PLAY.PLAYTICK":1,"PLAY.MOVEPLAYER":1,"PLAY.PICKUPS":1,"PLAY.ENEMIES":1,"PLAY.MOVEEN":3,"PLAY.HURTME":2,"PLAY.SHOOT":1,"PLAY.HITEN":1,"PLAY.EFFECTS":1,"HUDTICK":1,"HPBAR":1}
+
+PASS: every check

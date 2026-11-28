@@ -1,0 +1,24 @@
+S4 verification: real runtime v4 against the reference interpreter, tick by tick
+
+PASS  orig: compiles with no errors and 0 warnings (game code 11187 B, game area used 12316 B, variables 342 B)
+PASS  orig: equal to the interpreter of its own source on all 29 runs, 8908 ticks (win, lose, 3 random, 24 fight)
+PASS  W2: compiles with no errors and 0 warnings (game code 11235 B, game area used 12364 B, variables 344 B)
+PASS  W2: equal to the interpreter of its own source on all 29 runs, 8908 ticks (win, lose, 3 random, 24 fight)
+PASS  W2: on 8384 ticks in play, the awake living wraiths never rose above 2 without a shot hit (0 bad; ticks above 2 with a hit: 125; most awake seen: 5)
+PASS  W3: compiles with no errors and 0 warnings (game code 11235 B, game area used 12364 B, variables 344 B)
+PASS  W3: equal to the interpreter of its own source on all 29 runs, 8908 ticks (win, lose, 3 random, 24 fight)
+PASS  W3: on 8384 ticks in play, the awake living wraiths never rose above 3 without a shot hit (0 bad; ticks above 3 with a hit: 90; most awake seen: 5)
+PASS  M1: compiles with no errors and 0 warnings (game code 11374 B, game area used 12503 B, variables 354 B)
+PASS  M1: equal to the interpreter of its own source on all 29 runs, 8908 ticks (win, lose, 3 random, 24 fight)
+PASS  M1: at most 1 MOVEEN call in any tick, counted on the machine over all runs
+PASS  S1: compiles with no errors and 0 warnings (game code 11194 B, game area used 12323 B, variables 342 B)
+PASS  S1: equal to the interpreter of its own source on all 29 runs, 8908 ticks (win, lose, 3 random, 24 fight)
+PASS  S1: its machine runs also equal the UNCHANGED game's interpreter on every tick
+
+The check can fail:
+PASS  W2's machine run against the unchanged game's interpreter differs: win after tick 341: EA(1) = 0, interpreter 1
+PASS  W3's machine run against the unchanged game's interpreter differs: win after tick 508: EA(2) = 0, interpreter 1
+PASS  M1's machine run against the unchanged game's interpreter differs: win after tick 343: EX(3) = 7004, interpreter 7032
+PASS  the deliberately wrong S1 differs from the unchanged game: fight a0far stand: after tick 30: EH(3) = 2, interpreter 3
+
+PASS: every check
