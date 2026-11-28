@@ -50,24 +50,26 @@ const MUTANTS = [
   ['setup: the viewer\'s row ignores bit 3 of y (row AND 7)', [E(RA, '    ld a,l\n    and $03\n    add a,MAP_RAM>>8\n    ld d,a\n    ld (R_MAP0),de', '    xor a\n    nop\n    add a,MAP_RAM>>8\n    ld d,a\n    ld (R_MAP0),de')]],
   ['setup: billboard cos without rounding (C >> 4)', [E(RA, 'fx8:\n    ld de,8', 'fx8:\n    ld de,0')]],
   // ---- axis, multiplies, DDA ----
-  // EQUIVALENT: the clamp is defensive: a ray's component is cos - plane + k step with |cos| <= 4096 and |plane| <= 2368, and over every angle and ray
-  // of both widths the largest |component| is 4,745 (enumerated in m8-runtime.mjs's comment); 8,192 is never reached.
-  ['EQUIVALENT axis: the clamp at 8191 missing', [E(RA, '.e0:\n    cp $20\n    jr c,.e0r', '.e0:\n    cp $20\n    jr .e0r')]],
-  ['axis: e = 1 path shifts R twice', [E(RA, '.e1:\n    add hl,hl\n    RLOOK\n    add hl,hl\n    jr .d', '.e1:\n    add hl,hl\n    RLOOK\n    add hl,hl\n    add hl,hl\n    jr .d')]],
-  ['axis: RLOOK takes the odd entry (no RES 0,L)', [E(RA, '        res 0,l\n        ld a,h\n        add a,RAY_RECIP>>8', '        set 0,l\n        ld a,h\n        add a,RAY_RECIP>>8')]],
-  ['axis: v = 0 steps (first distance 0)', [E(RA, '.zero:\n    ld de,32767\n    ld hl,65535', '.zero:\n    ld de,32767\n    ld hl,0')]],
+  // RETIRED 2026-11-27: 'EQUIVALENT axis: the clamp at 8191 missing' -- the clamp's code is gone with the difference-DDA cast: no ray component reaches 6144
+  // (m8-runtime.mjs checks that over every angle and ray of both widths), so the split reciprocal table and the uncapped normalisation cover every ray.
+  ['axis: e = 1 path shifts R twice', [E(RA, '.e1:\n    add hl,hl\n    RLOOK\n    ex de,hl\n    add hl,hl\n    jr .dh', '.e1:\n    add hl,hl\n    RLOOK\n    ex de,hl\n    add hl,hl\n    add hl,hl\n    jr .dh')]],
+  // (2026-11-27: was 'axis: RLOOK takes the odd entry (no RES 0,L)' on the interleaved table; the split table's index is the nibble swap)
+  ['axis: RLOOK builds a wrong table index (mask $F8 in the nibble swap)', [E(RA, '        and $F0\n        xor h', '        and $F8\n        xor h')]],
+  ['axis: v = 0 steps (first distance 0)', [E(RA, '.zero:\n    ld de,32767\n    ld hl,32767', '.zero:\n    ld de,32767\n    ld hl,0')]],
   ['gen_mul: m = 0 of a negative direction reads as 256', [E(RA, '    dec c\n    jr nz,.hd', '    dec c\n    nop\n    nop')]],
   ['axis: the big path computes e = 7 like e = 8 (no halving)', [E(RA, '    jr z,.b0                    ; e = 8: the product itself\n    jr c,.br                    ; e = 7: / 2', '    jr z,.b0                    ; e = 8: the product itself\n    jr c,.b0                    ; e = 7: / 2')]],
   ['axis: the big path does not saturate', [E(RA, '.b0:\n    ld a,b\n    or a\n    jr nz,.sat', '.b0:\n    ld a,b\n    or a\n    nop\n    nop')]],
   ['ray_one: the step delta is not capped at 32,767 (x)', [E(RA, '.xc:\n    bit 7,d                     ; the step delta: min(D, 32767)\n    jr z,.xd', '.xc:\n    bit 7,d                     ; the step delta: min(D, 32767)\n    jr .xd')]],
   ['gen_mul: a zero bit shifts with RR H (the carry of the previous RR L)', [E(RA, '    ld (hl),$3C\n.rl:', '    ld (hl),$1C\n.rl:')]],
   ['gen_mul: never regenerated when only the kind changes', [E(RA, '    ld a,c\n    cp (hl)\n    ret z                       ; unchanged', '    ld a,c\n    cp a\n    ret z                       ; unchanged')]],
-  ['DDA: ties go to x', [E(RA, '    sbc a,d\n    jr nc,dda_y', '    sbc a,d\n    jr c,dda_y_t\n    jr dda_x_t\ndda_y_t:\n    jr dda_y\ndda_x_t:')]],
-  ['DDA: the y step does not carry into H', [E(RA, '    jr nc,dda_yn\nDDA_YC:', '    jr dda_yn\nDDA_YC:')]],
+  // (the difference DDA: diff = sdx - sdy - 1 makes every tie an x step)
+  ['DDA: ties go to x', [E(RA, '    or a\n    sbc hl,de                   ; diff = sdx - sdy', '    scf\n    sbc hl,de                   ; diff = sdx - sdy')]],
+  ['DDA: the y step does not carry into H', [E(RA, '    jr c,dda_yc\ndda_yt:', '    jr dda_yt\ndda_yt:')]],
   ['dda_patch: y negative keeps INC H', [E(RA, '    ld (hl),$D6                 ; SUB n\n    ld a,$25                    ; DEC H', '    ld (hl),$D6                 ; SUB n\n    ld a,$24                    ; DEC H')]],
   ['ray_one: the quadrant is never re-patched', [E(RA, '    cp (hl)\n    call nz,dda_patch', '    cp (hl)\n    nop\n    nop\n    nop')]],
   // ---- hit, composer, chain ----
-  ['hit: perp = sd (no - delta) for x hits', [E(RA, '    ld bc,(R_DX)\n    or a\n    sbc hl,bc                   ; the perpendicular distance', '    ld bc,0\n    or a\n    sbc hl,bc                   ; the perpendicular distance')]],
+  // (2026-11-27: perp is the side distance before the step, kept in IY; the mutant adds the delta, the side distance after the step)
+  ['hit: perp = sd (no - delta) for x hits', [E(RA, 'HITX:\n    ld a,(hl)\n    push iy\n    pop hl\n', 'HITX:\n    ld a,(hl)\n    push iy\n    pop hl\n    add hl,de\n')]],
   ['hit: the pattern ignores the side', [E(RA, '    dec a\n    add a,a\n    add a,c\n    and 7\n    ld c,a                      ; C = the pattern index', '    dec a\n    add a,a\n    nop\n    and 7\n    ld c,a                      ; C = the pattern index')]],
   // EQUIVALENT: defensive: rays stop inside the 32 x 32 array (its ring is never 0) from a cast position in cells 1..30, so perp < 43 cells (11,008),
   // perp >> 3 < 1,376: the clamp at 1,535 never applies.

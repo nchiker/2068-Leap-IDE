@@ -11,13 +11,16 @@
 ; (= floor(65536 / idx)), the delta D = R << e (exact, may exceed 16 bits), the step delta min(D, 32767), the first side distance
 ; min(65535, floor(m D / 256)) with m = 256 - frac (positive direction, 1..256) or frac (negative, 0..255).  The step cap is harmless: an axis
 ; whose delta exceeds 32767 steps at most once before every possible hit (rays end inside the 32 x 32 array, t < 11,000).  Exact cell edges
-; (frac 0) give m = 256 (positive) or 0 (negative).  DDA: x steps when sdx < sdy, else y; perp = sd - step delta of the axis that hit;
+; (frac 0) give m = 256 (positive) or 0 (negative).  DDA: x steps when sdx < sdy, else y (kept as one difference, sdx - sdy; a first side
+; distance above 32,767 is clamped to $7Fxx: such an axis never steps before the hit); perp = the side distance before the step into the wall;
 ; half height HGT[min(perp >> 3, 1535)]; pattern ((type - 1) 2 + side) AND 7.
 ;
 ; Register rules: every RT_* routine here clobbers AF, BC, DE, HL only (IX, IY, the alternates kept), no DI.  ray_render saves IX, IY, AF' and
 ; the alternate set and restores them (compiled code may keep values there across ticks).
     ; (no ORG: follows tileops.asm)
 M_RAY_S:
+
+MULBUF          EQU 46          ; bytes per generated multiply routine: (m, kind) + the code
 
 LBL0            EQU $88         ; the lower centre row (window row 48 = screen row 96), byte column 0 of the window: $4888
 LBH0            EQU $48
@@ -210,7 +213,7 @@ ray_boot:
     ld a,$FF
     ld (R_QUAD),a               ; the DDA loop is patched for no quadrant yet
     ld hl,RAY_MULXN+1           ; the six multiply buffers hold no routine yet (kind $FF)
-    ld de,46
+    ld de,MULBUF
     ld b,6
 .mb:
     ld (hl),a
@@ -369,11 +372,31 @@ ray_tables:
     pop af
     inc a
     jr nz,.cos
-    ; RECIP[n] = min(65535, floor(65536 / n)), n = 0..511: n = 0, 1 -> 65535; n = 2..127 by division; 128..511 by the incremental rule
+    ; RECIP[128..383] by the incremental rule as words into RAY_HGT (scratch: the height table is built after), then split by byte
+    ld hl,512
+    ld de,0
+    ld bc,128
+    ld ix,RAY_HGT
+    ld iy,384
+    call inc_div
+    ld hl,RAY_HGT
+    ld de,RAY_RECL+128
+    ld b,0
+.sp:
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    inc d
+    ld a,(hl)
+    ld (de),a
+    dec d
+    inc hl
+    inc e
+    djnz .sp
     ld hl,65535
-    ld (RAY_RECIP),hl
-    ld (RAY_RECIP+2),hl
-    ld ix,RAY_RECIP+4
+    ld (RAY_RECLO),hl
+    ld (RAY_RECLO+2),hl
+    ld ix,RAY_RECLO+4
     ld c,2                      ; n
 .rd:
     ld de,0                     ; 65536 / n: the dividend is 1:0000 -> restoring division with a 17-bit dividend, quotient 16 bits; DE = quotient
@@ -403,12 +426,6 @@ ray_tables:
     inc c
     bit 7,c
     jr z,.rd                    ; n = 2..127
-    ld hl,512                   ; n = 128: q = 512, rem = 0 (65536 = 512 * 128); then n + 1: rem -= q; while rem < 0: q -= 1, rem += n + 1
-    ld de,0
-    ld bc,128
-    ld ix,RAY_RECIP+2*128
-    ld iy,512
-    call inc_div
     ; HGT[0..32] = 48; HGT[i] = floor(1536 / i) for i = 33..1535 (q = 48, rem = 0 at i = 32)
     ld hl,RAY_HGT
     ld de,RAY_HGT+1
@@ -786,11 +803,58 @@ ray_cast:
 
 ; ray_one: cast the ray (R_RDX, R_RDY) from the stored pose; the DDA loop (RAM) ends in HITX / HITY, whose RET returns to ray_one's caller.
 ; The first side distance of an axis is floor(m D / 256): the multiply by the frame's m is one of the four routines gen_muls wrote into RAM.
+; The "difference DDA" (after Doom; measured in arcade/spike/ray-eval/s1/): the loop keeps one accumulator, diff = sdx - sdy, in IX, and sdx in IY; the deltas are
+; registers (DE = dx, BC = -dy), so nothing is patched per ray.  A first side distance above 32,767 is clamped to $7Fxx (
+; such an axis never steps before the hit, in the reference or here), so |diff| < 32,768 always and the carry of the loop's adds is the
+; sign of the new diff.  Uses IX and IY (ray_render saves them).
+; RLOOK: HL = w (2048..6143) -> DE = RECIP[w >> 4] from the split table (n = w >> 4 is 128..383, so its low byte names it: the nibble
+; swap of (L AND $F0) OR (H AND $0F)).  Clobbers AF, HL.
+    MACRO RLOOK
+        ld a,l
+        xor h
+        and $F0
+        xor h
+        rrca
+        rrca
+        rrca
+        rrca
+        ld l,a
+        ld h,RAY_RECL>>8
+        ld e,(hl)
+        inc h
+        ld d,(hl)
+    ENDM
 ray_one:
     ld hl,(R_RDX)
+    ld a,h                      ; fast path: 2048 <= v <= 6143 or -6144 <= v <= -2049: e = 0, D = RECIP[|v| >> 4] < 512, decoded here
+    sub 8
+    cp 16
+    jr c,.xf0
+    add a,8+$18
+    cp $10                      ; (v = -2048 itself, h = $F8, takes axis)
+    jr nc,.xax
+    xor a
+    sub l
+    ld l,a
+    sbc a,a
+    sub h
+    ld h,a
+    RLOOK
+    ld a,1
+    ld (R_T0),a
+    call RAY_MULXN+2
+    jp .xd
+.xf0:
+    RLOOK
+    xor a
+    ld (R_T0),a
+    call RAY_MULXP+2
+    jp .xd
+.xax:
     ld bc,(R_MXN)               ; C = R_MXN, B = R_MXP
     call axis
-    jr c,.xd                    ; done by axis (v = 0, or D >= 65536)
+    ld (R_T0),a                 ; 1 = x negative (the 8-bit multiply path clobbers A)
+    jr c,.xd                    ; done by axis (v = 0, or D >= 65536; the side distance is clamped there)
     or a
     jr nz,.xn
     call RAY_MULXP+2
@@ -801,17 +865,39 @@ ray_one:
     bit 7,d                     ; the step delta: min(D, 32767)
     jr z,.xd
     ld de,32767
+    bit 7,h                     ; D >= 32768: the side distance may be >= 32768: clamp
+    jr z,.xd
+    ld h,$7F
 .xd:
-    ld (R_DX),de
-    ld (R_SDX),hl
-    ld (R_T0),a                 ; 1 = x negative
-    ld a,e
-    ld (DDA_PXL+1),a
-    ld a,d
-    ld (DDA_PXH+1),a
+    push de                     ; dx
+    push hl                     ; sdx
     ld hl,(R_RDY)
+    ld a,h
+    sub 8
+    cp 16
+    jr c,.yf0
+    add a,8+$18
+    cp $10
+    jr nc,.yax
+    xor a
+    sub l
+    ld l,a
+    sbc a,a
+    sub h
+    ld h,a
+    RLOOK
+    ld c,1
+    call RAY_MULYN+2
+    jp .yd
+.yf0:
+    RLOOK
+    ld c,0
+    call RAY_MULYP+2
+    jp .yd
+.yax:
     ld bc,(R_MYN)
     call axis
+    ld c,a                      ; C = 1 when y negative (the multiply routines keep BC)
     jr c,.yd
     or a
     jr nz,.yn
@@ -823,33 +909,46 @@ ray_one:
     bit 7,d
     jr z,.yd
     ld de,32767
+    bit 7,h
+    jr z,.yd
+    ld h,$7F
 .yd:
-    ld (R_DY),de
-    add a,a
-    ld b,a
-    ld a,e
-    ld (DDA_PYL+1),a
-    ld a,d
-    ld (DDA_PYH+1),a
-    ex de,hl                    ; DE = sdy
+    ex de,hl                    ; DE = sdy, HL = dy
+    sla c                       ; C = 2 when y negative
+    xor a
+    sub l
+    ld l,a
+    sbc a,a
+    sub h
+    ld h,a                      ; HL = -dy
+    push hl
     ld a,(R_T0)
-    or b                        ; the quadrant: bit 0 = x negative, bit 1 = y negative
+    or c                        ; the quadrant: bit 0 = x negative, bit 1 = y negative
     ld hl,R_QUAD
     cp (hl)
     call nz,dda_patch
-    ld bc,(R_SDX)
+    pop bc                      ; BC = -dy
+    pop hl                      ; sdx
+    push hl
+    pop iy                      ; IY = sdx
+    or a
+    sbc hl,de                   ; diff = sdx - sdy (|diff| < 32768: S is its sign)
+    push hl
+    pop ix
+    pop de                      ; DE = dx
     ld hl,(R_MAP0)
+    ld a,0                      ; (keeps the flags) A = 0: the x block's CP (HL)
     jp DDA
 
-; dda_patch: A = quadrant -> R_QUAD = A and the DDA loop's step opcodes (x: INC HL / DEC HL; y: ADD A,32 + INC H / SUB 32 + DEC H).
+; dda_patch: A = quadrant -> R_QUAD = A and the DDA loop's step opcodes (x: INC L / DEC L; y: ADD A,32 + INC H / SUB 32 + DEC H).
 ; Clobbers AF, HL.
 dda_patch:
     ld (hl),a                   ; (HL = R_QUAD)
     rra
     ld hl,DDA_XOP
-    ld (hl),$23                 ; INC HL
+    ld (hl),$2C                 ; INC L
     jr nc,.xp
-    ld (hl),$2B                 ; DEC HL
+    ld (hl),$2D                 ; DEC L
 .xp:
     rra
     ld hl,DDA_YOP
@@ -862,28 +961,12 @@ dda_patch:
     ld (DDA_YC),a
     ret
 
-; RLOOK: HL = w (2048..8191) -> HL = RECIP[w >> 4].  Clobbers AF.
-    MACRO RLOOK
-        srl h
-        rr l
-        srl h
-        rr l
-        srl h
-        rr l
-        res 0,l
-        ld a,h
-        add a,RAY_RECIP>>8
-        ld h,a
-        ld a,(hl)
-        inc l
-        ld h,(hl)
-        ld l,a
-    ENDM
-
 ; axis: HL = the ray's component v (signed 4.12), C = the multiplier for v < 0 (frac, 0..255), B = for v >= 0 (256 - frac, 0 means 256).
-; v is normalised: w = |v| << e in 2048..8191 (|v| above 8191 is read as 8191), R = RECIP[w >> 4], D = R << e (exact).
+; v is normalised: w = |v| << e in 2048..4095 (or e = 0 and |v| in 2048..6143), R = RECIP[w >> 4], D = R << e (exact).
 ; -> carry clear: DE = D (< 65536), A = 1 when v < 0 else 0 (the caller multiplies: first side distance floor(m D / 256), step min(D, 32767));
-;    carry set: HL = the first side distance, DE = the step delta, A = the sign (v = 0: 65535 / 32767; D >= 65536).  Clobbers BC, F.
+;    carry set: HL = the first side distance (clamped to $7Fxx above 32,767), DE = the step delta, A = the sign (v = 0: 32767 / 32767;
+;    D >= 65536).  Clobbers BC, F.
+; |v| <= 6143 always (|v| <= 4,731 for a fan of this camera plane), so the reference's cap at 8191 is never reached and has no code here.
 axis:
     bit 7,h
     jr z,.pos
@@ -904,7 +987,13 @@ axis:
 .abs:
     ld a,h
     cp 8
-    jr nc,.e0
+    jr c,.small
+    RLOOK                      ; |v| >= 2048: D = RECIP[|v| >> 4]
+.d:
+    ld a,c
+    or a                        ; carry clear
+    ret
+.small:
     cp 4
     jr nc,.e1
     cp 2
@@ -912,41 +1001,38 @@ axis:
     or a
     jr nz,.e3
     jp .slow                    ; |v| < 256
-.e0:
-    cp $20
-    jr c,.e0r
-    ld hl,8191
-.e0r:
-    RLOOK
-.d:
+.dh:
     ex de,hl                    ; DE = D
     ld a,c
-    or a                        ; carry clear
+    or a
     ret
 .e1:
     add hl,hl
     RLOOK
+    ex de,hl
     add hl,hl
-    jr .d
+    jr .dh
 .e2:
     add hl,hl
     add hl,hl
     RLOOK
+    ex de,hl
     add hl,hl
     add hl,hl
-    jr .d
+    jr .dh
 .e3:
     add hl,hl
     add hl,hl
     add hl,hl
     RLOOK
+    ex de,hl
     add hl,hl
     add hl,hl
     add hl,hl
-    jr .d
+    jr .dh
 .zero:
     ld de,32767
-    ld hl,65535
+    ld hl,32767                 ; (the reference's 65535, clamped; this axis never steps)
     xor a
     scf
     ret
@@ -958,8 +1044,13 @@ axis:
     ld a,h
     cp 8
     jr c,.nl
+    ld a,e
+    push af
     RLOOK
-    ld d,e                      ; D = e
+    pop af
+    ex de,hl                    ; HL = R
+    ld e,a
+    ld d,a                      ; D = e
     push hl
 .sh:
     add hl,hl
@@ -967,7 +1058,7 @@ axis:
     dec e
     jr nz,.sh
     pop af                      ; (drop R)
-    jp .d
+    jp .dh
 .big:                           ; D = R << e >= 65536 (so e >= 7): step 32767; first distance min(65535, floor(m R 2^e / 256)), m R computed exactly
     ld a,c
     ld (R_T0+1),a               ; the sign
@@ -1015,6 +1106,10 @@ axis:
     rr h
     rr l
 .bdone:
+    bit 7,h                     ; clamp a side distance >= 32768 to $7Fxx
+    jr z,.bc
+    ld h,$7F
+.bc:
     ld de,32767
     ld a,(R_T0+1)
     scf
@@ -1124,19 +1219,19 @@ mul8x16:
     ENDR
     ret
 
-; HITX / HITY: the DDA loop's ends.  A = the wall type (nonzero), BC = sdx / DE = sdy (the side distance after the step into the wall) ->
-; the ray's results at R_OUT; RET returns to ray_one's caller.
+; HITX / HITY: the DDA loop's ends.  HL = the wall cell, IY = sdx, IX = diff (both as when the step was chosen) -> the ray's results at
+; R_OUT; RET returns to ray_one's caller.  x hit: the perpendicular distance is sdx; y hit: sdy = sdx - diff (A = the wall type already).
 HITX:
-    ld h,b
-    ld l,c
-    ld bc,(R_DX)
-    or a
-    sbc hl,bc                   ; the perpendicular distance
+    ld a,(hl)
+    push iy
+    pop hl
     ld c,0
     jr hit_c
 HITY:
-    ex de,hl
-    ld de,(R_DY)
+    push iy
+    pop hl
+    push ix
+    pop de
     or a
     sbc hl,de
     ld c,1
@@ -1426,49 +1521,40 @@ CHAIN_PAT_LEN   EQU CHAIN_T_END-CHAIN_T
 RAM_SRC:
     DISP CHAIN_END+1
 
-; The DDA loop: BC = sdx, DE = sdy, HL = the map pointer.  x steps when sdx < sdy, else y (ties go to y).  The immediates (the deltas) are
-; patched per ray by ray_one, the step opcodes per quadrant by dda_patch.  Ends with JP HITX / HITY (A = the wall type).
+; The DDA loop (the "difference DDA" on the stride-32 map): IX = diff = sdx - sdy, IY = sdx, DE = dx, BC = -dy, HL = the
+; map pointer, A = 0, S = the sign of diff.  diff < 0: x step (sdx < sdy), diff += dx: the carry is "new diff >= 0" -> y next; else y step,
+; diff -= dy (ADD IX,BC): the carry is "new diff >= 0" -> y again (ties go to y, as in v4).  Only the step opcodes are patched (per
+; quadrant, dda_patch).  Ends with JP HITX / HITY.  An x step: 58 T, a y step: 65 T (v4: 82 / 104).
 DDA:
-dda_loop:
-    ld a,c
-    sub e
-    ld a,b
-    sbc a,d
-    jr nc,dda_y
-    ld a,c
-DDA_PXL:
-    add a,0
-    ld c,a
-    ld a,b
-DDA_PXH:
-    adc a,0
-    ld b,a
-DDA_XOP:
-    inc hl
-    ld a,(hl)
-    or a
-    jr z,dda_loop
-    jp HITX
+    jp m,dda_x
 dda_y:
-    ld a,e
-DDA_PYL:
-    add a,0
-    ld e,a
-    ld a,d
-DDA_PYH:
-    adc a,0
-    ld d,a
     ld a,l
 DDA_YOP:
     add a,32
     ld l,a
-    jr nc,dda_yn
-DDA_YC:
-    inc h
-dda_yn:
+    jr c,dda_yc
+dda_yt:
     ld a,(hl)
     or a
-    jr z,dda_loop
+    jr nz,dda_hy                ; (A = the wall type)
+    add ix,bc
+    jp c,dda_y                  ; (A = 0 again)
+dda_x:
+DDA_XOP:
+    inc l
+    cp (hl)
+    jr nz,dda_hx
+    add iy,de
+    add ix,de
+    jp nc,dda_x
+    jp dda_y
+dda_yc:
+DDA_YC:
+    inc h
+    jr dda_yt
+dda_hx:
+    jp HITX
+dda_hy:
     jp HITY
 ; The billboard row tails (bb_draw ends the generated row code with JP to one of them; K and the fraction patched per billboard): back to the row's
 ; first byte (SUB K), one screen row down, the source row: frac and integer step (DE = 2 wb, DE' = the integer step in bytes), only frac, only
@@ -1535,12 +1621,12 @@ BT_I_K:
 RAY_RAM_END:
     ENT
 RAY_MULXN       EQU RAY_RAM_END ; the six multiply routines (gen_muls / ray_bb; not copied): 2 bytes (m, kind) + at most 3 + 8 x 5 + 1 bytes of code
-RAY_MULXP       EQU RAY_MULXN+46
-RAY_MULYN       EQU RAY_MULXP+46
-RAY_MULYP       EQU RAY_MULYN+46
-RAY_MULC        EQU RAY_MULYP+46  ; (billboards: |cs| and |sn|, ray_bb)
-RAY_MULS        EQU RAY_MULC+46
-RAY_MUL_END     EQU RAY_MULS+46
+RAY_MULXP       EQU RAY_MULXN+MULBUF
+RAY_MULYN       EQU RAY_MULXP+MULBUF
+RAY_MULYP       EQU RAY_MULYN+MULBUF
+RAY_MULC        EQU RAY_MULYP+MULBUF  ; (billboards: |cs| and |sn|, ray_bb)
+RAY_MULS        EQU RAY_MULC+MULBUF
+RAY_MUL_END     EQU RAY_MULS+MULBUF
 RAM_SRC_END:
     ASSERT RAY_MUL_END <= RAY_RAM_LIMIT
 

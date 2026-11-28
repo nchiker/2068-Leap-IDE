@@ -52,9 +52,16 @@ console.log('\n2. Boot: ray mode, tables, the map loader, attributes');
   let bad = 0;
   for (let a = 0; a < 256; a++) if (R.s16(rd16(m, S.RAY_COS + 2 * a)) !== R.COS[a]) bad++;
   check('the cosine table: C[a] of the contract (Q mirrored), all 256', bad === 0, `${bad} differ`);
+  // the reciprocals in their two forms (layout.inc): n = 128..383 split by byte, indexed by n AND 255 (the cast); n = 0..127 as words (billboards).
+  // Every byte of the 768 is checked; the cast uses no n above 383 (|v| <= 6143 for every ray of both widths: checked below).
   bad = 0;
-  for (let n = 0; n < 512; n++) if (rd16(m, S.RAY_RECIP + 2 * n) !== R.RECIP[n]) bad++;
-  check('the reciprocal table: min(65535, floor(65536 / n)), n = 0..511', bad === 0, `${bad} differ`);
+  for (let n = 128; n < 384; n++) if (rd8(m, S.RAY_RECL + (n & 255)) !== (R.RECIP[n] & 255) || rd8(m, S.RAY_RECH + (n & 255)) !== (R.RECIP[n] >> 8)) bad++;
+  for (let n = 0; n < 128; n++) if (rd16(m, S.RAY_RECLO + 2 * n) !== R.RECIP[n]) bad++;
+  check('the reciprocal table: min(65535, floor(65536 / n)), n = 128..383 split by byte at n AND 255, n = 0..127 as words', bad === 0 &&
+    S.RAY_RECL === S.RAY_RECIP && S.RAY_RECH === S.RAY_RECIP + 256 && S.RAY_RECLO === S.RAY_RECIP + 512 && S.RAY_RECIP_LEN === 768 && (S.RAY_RECL & 255) === 0, `${bad} differ`);
+  let vmax = 0;
+  for (const N of [32, 64]) for (let a = 0; a < 256; a++) { const s = R.frameSetup({ a }, N); let x = s.rdx, y = s.rdy; for (let j = 0; j < N; j++) { vmax = Math.max(vmax, Math.abs(x), Math.abs(y)); x = R.s16(x + s.stx); y = R.s16(y + s.sty); } }
+  check(`no ray component reaches 6144, over every angle and ray of both widths (the largest is ${vmax}): the split table and the uncapped normalisation cover every ray`, vmax < 6144);
   bad = 0;
   for (let i = 0; i < 1536; i++) if (rd8(m, S.RAY_HGT + i) !== R.HGT[i]) bad++;
   check('the height table: 48 up to i = 32, then floor(1536 / i), 1,536 entries', bad === 0, `${bad} differ`);

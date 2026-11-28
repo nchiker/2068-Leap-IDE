@@ -134,9 +134,7 @@ R_MXP           EQU V4VARS+$61  ; byte: x multiplier for a positive direction = 
 R_MYN           EQU V4VARS+$62  ; byte
 R_MYP           EQU V4VARS+$63  ; byte
 R_MAP0          EQU V4VARS+$64  ; word: the map cell of the viewer
-R_DX            EQU V4VARS+$66  ; word: the x delta of the ray being cast (8.8)
-R_DY            EQU V4VARS+$68  ; word
-R_SDX           EQU V4VARS+$6A  ; word: scratch: the first x side distance
+                                ; (V4VARS+$66..$6B free: the cast keeps its deltas in registers)
 R_QUAD          EQU V4VARS+$6C  ; byte: the quadrant the DDA loop is patched for ($FF = none)
 R_J             EQU V4VARS+$6D  ; byte: rays left
 R_OUT           EQU V4VARS+$6E  ; byte: the next ray j (the low byte of its entry in HHR, PIR, DISTL, DISTH)
@@ -162,7 +160,12 @@ R4_END          EQU V4VARS+$AE  ; first free byte of V4VARS ($E1AE-$E1BF free)
 RAY_PATM        EQU $C080       ; 4 positions x 8 patterns x 2: (even byte, odd byte) of pattern pi masked to the position's column bits, at + 16 p + 2 pi
 RAY_BLIST       EQU $C0C0       ; 16 bytes: the billboard draw order (instance indexes, far to near)
 RAY_COS         EQU $C100       ; 256 x int16 (4.12): C[a]
-RAY_RECIP       EQU $C300       ; 512 x uint16: R[n] = min(65535, floor(65536 / n)) (R[0] = 65535), at + 2 n
+RAY_RECIP       EQU $C300       ; the reciprocals R[n] = min(65535, floor(65536 / n)) (R[0] = 65535), in two forms (768 bytes, $C300-$C5FF):
+RAY_RECL        EQU RAY_RECIP       ;   low bytes of R[n], n = 128..383, at + (n AND 255) (the cast: indexed by the low byte of w >> 4)
+RAY_RECH        EQU RAY_RECIP+$100  ;   their high bytes
+RAY_RECLO       EQU RAY_RECIP+$200  ;   R[0..127] as words at + 2 n (billboards, recip_a)
+RAY_RECIP_LEN   EQU $0300       ; ($C600-$C6FF is free)
+    ASSERT (RAY_RECL&$FF) == 0 && RAY_RECIP+RAY_RECIP_LEN <= $C700
 RAY_HGT         EQU $C700       ; 1,536 bytes: HGT[i] = 48 for i <= 32, else floor(1536 / i)  (i = perpendicular distance >> 3)
 RAY_HGT_LEN     EQU 1536
 RAY_HHR         EQU $CD00       ; 64 bytes: half height of ray j        (HHR and PIR share a page: low byte = j + 0 / $40)

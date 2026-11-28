@@ -478,11 +478,20 @@ bb_project:
     ret
 
 ; recip_a: A -> DE = RECIP[A].  Clobbers HL.
-recip_a:
+recip_a:                        ; (the table is split: RECIP[0..127] as words at RAY_RECLO, RECIP[128..255] a byte a page at RAY_RECL)
+    cp 128
+    jr c,.lo
+    ld l,a
+    ld h,RAY_RECL>>8
+    ld e,(hl)
+    inc h
+    ld d,(hl)
+    ret
+.lo:
     ld l,a
     ld h,0
     add hl,hl
-    ld de,RAY_RECIP
+    ld de,RAY_RECLO
     add hl,de
     ld e,(hl)
     inc hl

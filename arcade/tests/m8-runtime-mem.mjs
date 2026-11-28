@@ -3,7 +3,7 @@
 //  1. the regions of contract section 1 / docs/ARCADE_RUNTIME_API_V4.md "As built" do not overlap and stay inside their areas;
 //  2. every write after the boot, tracked: only the hidden display file, the cell map and dirty maps, the variables, V4VARS (to R4_END), GAME_VARS,
 //     RT_ARGS, the stack, the ray arrays, the billboard records / list / generated rows / distances, the RAM routines' patch points (the chain's unit
-//     first bytes, the DDA's immediates and opcodes, the row tails' K and fraction, the generated multiplies) and the map cells SETWALL names; free
+//     first bytes, the DDA's step opcodes, the row tails' K and fraction, the generated multiplies) and the map cells SETWALL names; free
 //     areas (poisoned) never written;
 //  3. after play: the tables (cos, reciprocal, height, patterns) and the chain / DDA code equal what the boot made (every patch restored);
 //  4. the runtime's stack depth in a ray tick.
@@ -20,7 +20,7 @@ console.log('Runtime v4: memory map and write confinement\n');
 // ---- 1. the map --------------------------------------------------------------------------------------------------------------
 const RAM_CODE_LEN = S.RAY_RAM_END - S.RAY_RAM;
 const regions = [
-  ['RAY_PATM', S.RAY_PATM, 64], ['RAY_BLIST', S.RAY_BLIST, 16], ['RAY_COS', S.RAY_COS, 512], ['RAY_RECIP', S.RAY_RECIP, 1024], ['RAY_HGT', S.RAY_HGT, 1536],
+  ['RAY_PATM', S.RAY_PATM, 64], ['RAY_BLIST', S.RAY_BLIST, 16], ['RAY_COS', S.RAY_COS, 512], ['RAY_RECIP', S.RAY_RECIP, S.RAY_RECIP_LEN], ['RAY_HGT', S.RAY_HGT, 1536],
   ['RAY_HHR', S.RAY_HHR, 64], ['RAY_PIR', S.RAY_PIR, 64], ['CELL_TILE..GLYPH_TAB end', S.CELL_TILE, 0xE000 - S.CELL_TILE],
   ['VARS', 0xE000, 0x100], ['BB_TAB', S.BB_TAB, 64], ['V4VARS (pose, render state)', S.RV_X, S.R4_END - S.RV_X], ['FC_VARS (non-ray)', 0xE1C0, 0x40],
   ['GAME_VARS', S.GAME_VARS_BASE, 0x800], ['MAP_RAM', S.MAP_RAM, 1024], ['RAY_BREC', S.RAY_BREC, 256], ['RAY_BCODE', S.RAY_BCODE, S.RAY_BCODE_LEN],
@@ -73,7 +73,7 @@ const FREE = [['T2', S.T2_FREE, S.T2_FREE_LEN], ['T4', S.T4_FREE, S.T4_FREE_LEN]
   ['FC_VARS (unused in ray mode)', 0xE1C0, 0x40], ['WORLD_RAM after the map', S.MAP_RAM + 0x400, S.RAY_BREC - S.MAP_RAM - 0x400], ['WORLD_RAM after BREC', S.RAY_BREC + 0x100, 0xF200 - S.RAY_BREC - 0x100],
   ['POOL_B after the distances', S.RAY_DISTH + 64, 0xFA80 - S.RAY_DISTH - 64], ['POOL_A: $C0D0-$C0FF', S.RAY_BLIST + 16, 0xC100 - S.RAY_BLIST - 16],
   ['POOL_A: $CD80-$CDFF', S.RAY_PIR + 64, 0xCE00 - S.RAY_PIR - 64], ['POOL_C', S.POOL_C, S.POOL_C_LEN], ['PHASE_OFF', S.PHASE_OFF, S.PHASE_OFF_LEN],
-  ['$5B00 tail', S.RAY_MUL_END, 0x6000 - S.RAY_MUL_END], ['$7B00-$7FFF', 0x7B00, 0x500]];
+  ['$5B00 tail', S.RAY_MUL_END, 0x6000 - S.RAY_MUL_END], ['after the reciprocals ($C600-$C6FF)', S.RAY_RECIP + S.RAY_RECIP_LEN, S.RAY_HGT - S.RAY_RECIP - S.RAY_RECIP_LEN], ['$7B00-$7FFF', 0x7B00, 0x500]];
 const inR = (a, from, len) => a >= from && a < from + len;
 
 function runTracked(colw, seed, nticks) {
@@ -85,10 +85,10 @@ function runTracked(colw, seed, nticks) {
   for (let i = 0; i < 6000000 && m.cpu.pc !== S.MAIN; i++) Z.runZ80(m.cpu, m.bus, 1, m);
   for (const [, a, l] of FREE) for (let i = 0; i < l; i++) m.ram[a + i] = 0xA5 ^ (i & 0x3F);
   const free0 = FREE.map(([, a, l]) => m.ram.slice(a, a + l));
-  const tables0 = { cos: m.ram.slice(S.RAY_COS, S.RAY_COS + 512), rec: m.ram.slice(S.RAY_RECIP, S.RAY_RECIP + 1024), hgt: m.ram.slice(S.RAY_HGT, S.RAY_HGT + 1536), pat: m.ram.slice(S.RAY_PATM, S.RAY_PATM + 64) };
+  const tables0 = { cos: m.ram.slice(S.RAY_COS, S.RAY_COS + 512), rec: m.ram.slice(S.RAY_RECIP, S.RAY_RECIP + S.RAY_RECIP_LEN), hgt: m.ram.slice(S.RAY_HGT, S.RAY_HGT + 1536), pat: m.ram.slice(S.RAY_PATM, S.RAY_PATM + 64) };
   const code0 = m.ram.slice(S.RAY_RAM, S.RAY_RAM_END);
   const unitFirst = new Set(Array.from({ length: 48 }, (_, d) => S.CHAIN + 5 * d + 20 * Math.floor(d / 8)));   // (UNIT_TAB is in the ROM)
-  const ddaPatch = new Set([S.DDA_PXL + 1, S.DDA_PXH + 1, S.DDA_PYL + 1, S.DDA_PYH + 1, S.DDA_XOP, S.DDA_YOP, S.DDA_YC,   // the DDA's immediates and opcodes,
+  const ddaPatch = new Set([S.DDA_XOP, S.DDA_YOP, S.DDA_YC,   // the DDA's step opcodes (patched per quadrant; the deltas are registers),
     S.BT_FI_K + 1, S.BT_FI_F + 1, S.BT_F_K + 1, S.BT_F_F + 1, S.BT_I_K + 1]);                                                 // the billboard row tails' K and fraction
   const model = new R.Model8(spec);
   const viol = new Map(); let mapWrites = 0, mapBad = 0, spMin = 0xFFFF, writes = 0, mapCellsBad = 0;
@@ -130,7 +130,7 @@ function runTracked(colw, seed, nticks) {
     M.runFrame(m);
   }
   const freeBad = FREE.filter(([, a, l], k) => m.ram.slice(a, a + l).some((v, i) => v !== free0[k][i])).map(([n]) => n);
-  const tablesOk = m.ram.slice(S.RAY_COS, S.RAY_COS + 512).every((v, i) => v === tables0.cos[i]) && m.ram.slice(S.RAY_RECIP, S.RAY_RECIP + 1024).every((v, i) => v === tables0.rec[i]) &&
+  const tablesOk = m.ram.slice(S.RAY_COS, S.RAY_COS + 512).every((v, i) => v === tables0.cos[i]) && m.ram.slice(S.RAY_RECIP, S.RAY_RECIP + S.RAY_RECIP_LEN).every((v, i) => v === tables0.rec[i]) &&
     m.ram.slice(S.RAY_HGT, S.RAY_HGT + 1536).every((v, i) => v === tables0.hgt[i]) && m.ram.slice(S.RAY_PATM, S.RAY_PATM + 64).every((v, i) => v === tables0.pat[i]);
   return { viol, freeBad, tablesOk, chainBad, mapWrites, mapBad, mapCellsBad, ticks, spMin, rDepth, writes, canary: rd16(m, S.STACK_CANARY), spec };
 }
