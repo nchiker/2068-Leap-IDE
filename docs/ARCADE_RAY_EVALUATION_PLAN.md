@@ -164,3 +164,11 @@ the review of any surprising result go to the main session or the largest model.
   by 5,000 T. W2, W3 (chaser caps) and M1 (one enemy move per tick) pass on the forced fight's worst tick only (about -7.3k), and all three
   change gameplay (e.g. win run final health 20 -> 100 / 60 / 80). The agent judges W2/W3's pass weak. S1 (the `SHOOT` divide) fails. Status:
   OPEN for M1, low value; the others not recommended. In the forced fight billboard drawing, not logic, dominates (`ray_render` up to 532k).
+- **S1** exact cast (`s1/RESULTS.txt`; done with Opus; all checks re-run, same results): **GAIN, ADOPT candidate.** Same pictures as v4's reference
+  on the 2,400 E0 renders, 12,144 more Z80 frames and a 1,000,000-frame JS model sweep. `ray_render` on m32 4 px: worst 179,247 -> 151,690,
+  mean 135,195 -> 120,628; no pose slower. 2 px m32 worst 316,338 -> 263,011 (still over the tick). Fuse m32 4 px worst 213,606 -> 175,455.
+  ROM +138 B, 501 B free on the STOCK build (no M1 needed); 256 B of table RAM and 6 B of variables freed; no undocumented opcodes; IX / IY
+  used inside `ray_render` only. Interrupt injection passes; mutants 36 of 37 (the miss argued equivalent, argument not re-checked). v4 suites:
+  one expected failure (`m8-runtime` checks v4's reciprocal table layout, which S1 splits). Not done: whole Vaults ticks, billboard timing,
+  billboard mutants, production tests adapted. Re-run on any poses the E0 review adds (`s1/perf.mjs --poses FILE.json`).
+  S7 (`RAY_RAM` out of contended memory) is worth less with S1 but still large under Fuse (S1 `code-moved` table).
