@@ -182,3 +182,11 @@ the review of any surprising result go to the main session or the largest model.
   replaces sections 1, 4 and 6 where they ask for more. Opus's recommended package (estimates marked in the S1 recommendation, not in this
   file): S1, the near-sprite size cap, the DDA loop and multiply routines in uncontended RAM; Doom's reciprocal rule left out. Awaiting the
   owner's go and cap choice. Catch for step 3: `$CD80-$CDFF` is part of `NV_POOL_A` (2D sprites with the view off).
+
+## 10. Built (2026-11-27, branch `ray-speed`): the owner's go
+The owner approved the package ("build that package"), cap choice hgt 32. Built in one pass: S1 (without S1b), the S3 cap (prototype C, hgt 32),
+the DDA loop and the cast's four multiply routines in uncontended RAM, and the Vaults stand-still rule. For step 3 neither `$CD80-$CDFF` nor a
+recopy was needed: the code the cast runs from RAM there is 225 bytes and fits `$C600-$C6FF`, free in both modes of a view game. Fuse, m32 4 px,
+walls only: worst 160,928, mean 128,739 (v4 before 213,606 / 154,137). Vaults win run: ticks over budget 13 -> 2 (the scene switch). Figures,
+test changes and limits: `ARCADE_RUNTIME_API_V4.md`, "As built: the ray speed package". Not built: S1b, S4, L1, L2, M1, v5.
+

@@ -6,6 +6,9 @@ window (`scroll.asm`) replaced by the raycaster (`ray.asm`, which includes `rayb
 `arcade/dist/v4/` by `node arcade/tools/publish-runtime.mjs`. The JS reference renderer is `arcade/tests/m8-common.mjs`; the tests are
 `arcade/tests/m8-*.mjs`.
 
+**Changed on 2026-11-27** (the memory map, the cast and the billboard size below are as now; the sizes and figures dated earlier are as then):
+"As built: near billboards" and "As built: the ray speed package", at the end of this file.
+
 ## As built, 2026-11-10
 
 **Size:** the runtime is **15,999 of 16,384 bytes** in DOCK chunks 0-1 (`ray` module 4,839 bytes, of which 473 are the RAM routines' image
@@ -33,12 +36,13 @@ becomes 1** (only a 32-wide or 32-high map has its own ring there), so a ray alw
 | Range | Use |
 |---|---|
 | `$0010-$001A`, `$0020-$002A` | `RST_EVEN` / `RST_ODD`: the row chain's run switches (ROM, chunk 0) |
-| `$5B00-$5C80` | the RAM routines copied at boot: the row chain `CHAIN` (341 bytes), the DDA loop `DDA` (44), the three billboard row tails `BT_FI`, `BT_F`, `BT_I` (88) |
-| `$5C81-$5D94` | six generated multiply routines (46 bytes each: (m, kind) + code), `RAY_MULXN/XP/YN/YP` (per frame, the cast) and `RAY_MULC/S` (billboards); `$5D95-$5FFF` free |
+| `$5B00-$5CB5` | the RAM routines copied at boot: the row chain `CHAIN` (341 bytes), the three billboard row tails `BT_FI`, `BT_F`, `BT_I` (97) |
+| `$5CB6-$5D11` | the billboards' two generated multiply routines `RAY_MULC` / `RAY_MULS` (46 bytes each: (m, kind) + code); `$5D12-$5FFF` free |
 | `$C080-$C0BF` | `RAY_PATM`: 4 positions x 8 patterns x (even, odd) masked to the position's column bits |
 | `$C0C0-$C0CF` | `RAY_BLIST`: the billboards of the tick in draw order |
 | `$C100-$C2FF` | `RAY_COS`: C[a], 256 x int16 (4.12) |
-| `$C300-$C6FF` | `RAY_RECIP`: R[n] = min(65535, floor(65536 / n)), n = 0..511 |
+| `$C300-$C5FF` | `RAY_RECIP`: R[n] = min(65535, floor(65536 / n)) in two forms: n = 128..383 split by byte at n AND 255 (low bytes `$C300`, high bytes `$C400`; the cast), n = 0..127 as words at `$C500` (billboards) |
+| `$C600-$C6FF` | `RAY_FAST`, uncontended: the DDA loop (`DDA`, 41 bytes, copied at boot, step opcodes patched per quadrant), then the cast's four generated multiply routines `RAY_MULXN/XP/YN/YP` (per frame); `$C6E1-$C6FF` free |
 | `$C700-$CCFF` | `RAY_HGT`: 1,536 bytes, HGT[i] = 48 for i <= 32, else floor(1536 / i) |
 | `$CD00-$CD3F` / `$CD40-$CD7F` | `RAY_HHR` (half height) / `RAY_PIR` (pattern index) of ray j |
 | `$E100-$E13F` | `BB_TAB`: 16 x `BB_ENT` (4): `DW depth, DW col` |
@@ -68,7 +72,7 @@ the phase pool) is not used.
 * **Set-up.** cos = C[a], sin = C[(a + 192) AND 255]; plane x = -mulP(sin), plane y = mulP(cos), mulP(v) = v >> 1 + v >> 4 + v >> 6 (arithmetic);
   step = sign(p) ((2 |p| + N / 2) >> log2 N) per axis (N = 128 / colw rays: 32 or 64); ray 0 = cos - plane x + (step x >> 1) (and y); ray j + 1 = ray j + step.
 * **Per axis of a ray** (v = the component, f = the viewer's fraction 0..255): v = 0 never steps (first distance 65535, step 32767). Else w = |v| (read
-  as 8191 above that) shifted left e times into 2048..8191, R = RECIP[w >> 4], **D = R x 2^e exactly** (so the precision is ~0.4 % for every |v|, not
+  as 8191 above that) shifted left e times into 2048..8191 (no ray of this camera reaches 6144, so the code has no cap), R = RECIP[w >> 4], **D = R x 2^e exactly** (so the precision is ~0.4 % for every |v|, not
   only the major axis), the first side distance **min(65535, floor(m D / 256))** with m = 256 - f for v >= 0 (1..256: a fraction of 0 gives a whole
   delta) and m = f for v < 0 (0 at a cell edge: the boundary is at the viewer), the step delta **min(D, 32767)**.
 * **The 1/|dir| cap (contract: "document how you handle it").** The spike capped D at 128 cells and computed the first distance from the capped D,
@@ -76,14 +80,16 @@ the phase pool) is not used.
   the step is capped: rays end inside the 32 x 32 array, so every stepping side distance is below 11,000 (43 cells); an axis whose D exceeds 32,767 can
   therefore step at most once before any hit, and its value after that step (>= 32,767) loses every later comparison whether the cap applies or not.
   The 16-bit side distances never wrap (<= 11,000 + 32,767).
-* **DDA**: x steps when sdx < sdy, else y (ties go to y); the map pointer moves +-1 / +-32; perp = sd - step of the axis that hit; half height
+* **DDA** (since 2026-11-27 one difference, diff = sdx - sdy, in IX, sdx in IY, the deltas in DE and BC; a first side distance above 32,767 is
+  clamped to $7Fxx): x steps when sdx < sdy, else y (ties go to y); the map pointer moves +-1 / +-32; perp = the side distance before the step
+  into the wall; half height
   HGT[min(perp >> 3, 1535)]; pattern ((type - 1) 2 + side) AND 7.
 * **Walls (method B).** Per byte column (2 rays at 4 px, 4 at 2 px) runs of constant bytes from the centre outwards; even window rows use the even
   pattern byte, odd rows the odd one; every window byte is written once, none read.
 * **Billboards** (per visible instance with x <= map_w * 256 - 1 and y <= map_h * 256 - 1): dx = x - px, dy = y - py; T(a, c) = sign(a c) floor(|a| |c| / 256)
   with cs = (C[a] + 8) >> 4, sn = (C[a + 192] + 8) >> 4; depth tx = T(dx, cs) + T(dy, sn) (<= 0: not drawn), **projection depth dp = max(tx, 64)**
   (contract section 3, "Near billboards"), lateral ty = T(dy, cs) - T(dx, sn);
-  hgt = HGT[dp >> 3] (the code reads HGT[tx >> 3]: the same 48 below depth 264); **height hpx = (h hgt) >> 4** rows (= h / 32 x 2 x HGT, contract section 3), **width wpx = hpx + hpx >> 3 + hpx >> 5** pixels
+  **hgt = min(HGT[dp >> 3], 32)** (the code reads HGT[tx >> 3]: the same 48 below depth 264; the cap: contract section 3, "The size cap"); **height hpx = (h hgt) >> 4** rows (= h / 32 x 2 x HGT, contract section 3), **width wpx = hpx + hpx >> 3 + hpx >> 5** pixels
   (37/32 of the height: the walls' horizontal / vertical scale, so the billboard is square in the world); centre sxc = 64 +- floor(64 |ty| / mulP(dp))
   (an offset >= 192: not drawn), left edge L = sxc - wpx >> 1; ray j (centre pixel j colw + colw / 2) is a column when L <= xc < L + wpx and
   **tx < the wall's distance of ray j** (equal: the wall wins); source column floor((xc - L) ustep / 256), ustep = wb (RECIP[wpx] >> 5); window rows
@@ -159,9 +165,10 @@ billboards 96,861. Lose run 391 ticks: worst 205,502, none over. The overruns ar
   16 x 16 map. A ray never takes more than the array's diagonal (the ring rule).
 * Near-axis rays (a component below 16 / 4096) take the slow normalisation path (up to 11 shifts) and, below about 1 / 256, the exact 24-bit first
   distance: measured over every angle that produces such a ray (32 angles at 4 px, 82 at 2 px), all equal to the reference.
-* A billboard right in front of the viewer (tx 64 or less) is drawn 144 rows high (clipped to the window) and up to 166 pixels wide (clipped to
-  the view): up to 32 columns at 4 px, 64 at 2 px: 1,074 bytes of generated code, inside `RAY_BCODE`'s 1,280 (asserted; a 1,024-byte buffer
-  overran into the distance arrays: found by the full billboard run, now a quick test and a mutant).
+* A billboard right in front of the viewer (nearer than about 1.5 cells) is drawn at most 96 rows high (48 rows of art; a 32-row asset 64) and
+  111 pixels wide: up to 28 columns at 4 px, 56 at 2 px, under 1,000 bytes of generated code inside `RAY_BCODE`'s 1,280. Before the size cap of
+  2026-11-27 it was 144 rows, 166 pixels, 1,074 bytes (a 1,024-byte buffer overran into the distance arrays; the mutant that checks this now
+  uses 768 bytes). The buffer was not shrunk.
 
 ### Tests (TSRun, stock ROMs; `M8_QUICK=1` shortens them)
 
@@ -342,4 +349,60 @@ samples on or behind the plane and 3 of 8 hits taken there; approached at 45 deg
 Firing at it kills it in every open-floor case tried. A wraith that starts between the player and a wall 41 away slides behind the player and
 stays there (it may not step toward a wall). Placed exactly on the player it is undrawn for that turn and slides off. A game-side change
 (stand still when in reach) would remove most of this; it is not made here.
+
+**Update, same day:** the game-side change is made (`vaults.arc`, `REACH`; `vaults.md` "Melee") and the size figures of "Near billboards" above
+are those from before the size cap (next section).
+
+## As built: the ray speed package (2026-11-27, branch `ray-speed`)
+
+Owner-approved package from the ray evaluation (`ARCADE_RAY_EVALUATION_PLAN.md` sections 9 and 10). All figures are emulator figures; no real
+TS2068.
+
+1. **The exact difference-DDA cast** (`spike/ray-eval/s1/`; its build switches resolved: the production source assembled byte for byte like the
+   spike's on the tree it was adopted onto). Same pictures. The split reciprocal table frees `$C600-$C6FF`; `R_DX`, `R_DY`, `R_SDX` are gone.
+   Doom's reciprocal rule is not used.
+2. **The billboard size cap:** the size comes from `min(HGT, 32)` (contract section 3, "The size cap"; +6 bytes). Position, `DEPTH()`, wall test
+   and draw order are unchanged.
+3. **The DDA loop and the cast's multiplies run from `$C600`** (uncontended; 225 of 256 bytes). Why this page is safe: it is outside every
+   NOVIEW pool piece (the lowest, `NV_POOL_A`, starts at `$CD00`; `layout.inc` asserts it), `RT_PLANLOAD` writes only the map and scratch, the
+   bank window is chunks 2 and 3, and the boot clears start at `$CE00`; so the boot's copy survives `RT_VIEWMODE` and no recopy is needed. In a
+   game without a view the page is part of `POOL_A` as before and nothing is copied there. The row chain, the row tails and the billboards'
+   multiplies stay in contended RAM. The suggested `$CD80-$CDFF` is not used (it is inside `NV_POOL_A`).
+
+**Size:** 15,593 -> 15,754 bytes (`build-runtime-v4.mjs`'s module sum; +161: cast +138, cap +6, move +17).
+
+**`ray_render`, walls only** (no billboards, 400 E0 poses, m32 at 4 px). TSRun, no contention: worst 179,247 -> 151,690, mean 135,195 ->
+120,628 (measured on the final build by the contention harness; the same as the S1 spike's). **Fuse 1.9.1** (contention model), 400 poses x 8
+phases, final build: **worst 160,928, mean 128,739** (v4 before: 213,606 / 154,137; S1 alone: 175,455 / 136,057); every picture equals the
+reference. The other lists and 2 px were not re-run.
+
+**`vaults.arc`** (`node tests/arcade-m8-vaults-perf.mjs --sweep`, TSRun; budget 4 refreshes = 234,752 T). "stage 0" = `ray-stage0` (before the
+near-billboard fix), "before" = `ray-fix-near-bb`, "after" = this package, each with its own game and runtime:
+
+| | stage 0 | before | after |
+|---|---|---|---|
+| win run: ticks over budget (of 1,433) | 8 | 13 | **2** (ticks 17, 18: the scene switch) |
+| win run: median / 95th | 156,742 / 185,490 | 157,414 / 193,029 | 147,721 / 176,540 |
+| win run: worst `ray_render` (worst billboards in a picture) | 222,788 (94,495) | 224,549 (96,190) | 182,373 (62,361) |
+| win run: mean `ray_cast` | 115,145 | 115,145 | 105,859 |
+| lose run: over budget (of 389; all at scene switches) | 6 | 6 | 6 |
+| lose run: median / worst `ray_render` | 149,434 / 179,845 | 149,501 / 179,938 | 138,662 / 164,723 |
+| sweep, walls only: worst tick / over | 145,321 / 0 | 145,321 / 0 | 135,441 / 0 |
+| sweep, all 16 billboards: worst tick / over | 254,618 / 11 | 255,006 / 11 | 217,064 / **0** |
+
+The wraiths move differently after the Vaults change (from tick 204 of the recorded runs), so the run figures compare two games, not only two
+runtimes; the sweep (billboards at their posts) compares like with like. `arcade/spike/codegen/perf-reference.json`: the two Vaults runs are
+re-recorded (against the old figures every bound was met; over budget 13 -> 2 and 6 -> 6); the other five runs are untouched. The Vaults DCK
+hash in `tests/arcade-sc-codegen.mjs` is re-recorded, accounted for there.
+
+**Tests changed:** `m8-runtime.mjs` checks every byte of the split table and that no ray component reaches 6144; the widest-billboard check asks
+for exactly the cap's widest (111 pixels, 48-row art, instead of ">= 120"); a size-cap check per width. `m8-runtime-mem.mjs`: the new regions,
+the DDA loop's bytes after every tick, the `$C6xx` tail poisoned. `m8-runtime-regs.mjs`: the moved ranges. `m14-runtime-mode.mjs`: `$C600`
+across view OFF / ON; its "published RAM addresses never move" guard excepts only the labels of the runtime's own RAM code and the three
+removed scratch cells. `tests/arcade-m8-vaults.mjs`: two play digests re-recorded; section 8 rewritten for the stand-still rule (the
+near-billboard checks kept, with a wraith placed nearer than 64). `m8-mutations.mjs`: six mutants re-targeted to the new cast, one equivalent
+retired (the 8,191 clamp has no code any more), one added (the cap), the row-buffer mutant's buffer now 768 bytes. All 99 were run on the
+runtime of steps 1 and 2 (before the move to `$C600`): 96 killed, 3 listed equivalents survive; after the move only `--check` was run.
+The spike scripts under `spike/ray-eval/` that patch the old `recip_a` or label the old RAM layout (`s1/tree.mjs`, `e0/lib.mjs`) no longer run
+against this runtime; they are left as the record of what was measured.
 

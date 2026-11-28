@@ -207,8 +207,13 @@ const INK_SAMPLES = ['breakout', 'shooter-classic'];      // the examples that t
 // vaults re-recorded 2026-11-27 (was eacfe20b943c4a1b), the near-billboard fix in runtime v4: the DCK carries the runtime, so any v4 change moves this hash.  Accounted for byte by byte:
 // the runtime before the fix still gives eacfe20b943c4a1b; with the new one chunks 0-1 are the new runtime image and in the game area 26 bytes differ, every one in the operand of an
 // RT_* entry that moved by the fix's 7 bytes (RT_VIEW, RT_COSA, RT_SINA, RT_FXMUL, RT_WALL, RT_SETWALL, RT_VIEWMODE).  The compiler is unchanged.
+// vaults re-recorded again 2026-11-27 (was ad1ec6469f55d1d1) for the ray speed package: runtime v4 (the difference-DDA cast, the billboard size cap, the DDA
+// loop in uncontended RAM) AND the game (a wraith in reach stands still).  Accounted for: the old runtime with the old game still gives ad1ec6469f55d1d1; the same
+// game on the new runtime differs in chunks 0-1 (equal to the new runtime image) and in 50 game-area bytes, every one in the operand of an RT_* entry that moved
+// (RT_VIEWMODE, RT_PLANLOAD, RT_VIEW, RT_COSA, RT_SINA, RT_FXMUL, RT_WALL, RT_SETWALL); the rest is the vaults.arc change (CONST REACH and its IF in ENEMIES).
+// The compiler is unchanged.
 const BASELINE = { blockfall: 'ac044a1a20b9083e', bounce: 'c02dea0f00130105', breakout: '700debd686c0d95a', crabsmash: '25549cf6b8361762', lumen: '7f7b5072820e56d0', orbit: 'f7188341691f3065', platformer: '0ef02a7821ac945d',
-  runner: 'e9372c6d0dd0be34', 'shooter-classic': '78c997df68d55ed9', shooter: 'b9e154a15704dee5', vaults: 'ad1ec6469f55d1d1' };
+  runner: 'e9372c6d0dd0be34', 'shooter-classic': '78c997df68d55ed9', shooter: 'b9e154a15704dee5', vaults: '1a7205e123c728c9' };
 {
   const rts = { 2: v2, 3: load('v3'), 4: load('v4') };
   const dir = join(ROOT, 'arcade/examples');
