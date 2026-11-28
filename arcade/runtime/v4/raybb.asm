@@ -3,21 +3,22 @@
 ; Billboards, per tick after the walls (ray_bb): every visible instance is projected (bb_project) into its record RAY_BREC + 16 i:
 ;   dx = x - px, dy = y - py (an instance outside the map, x > map_w * 256 - 1 or y > ..., is not drawn);
 ;   T(a, c) = sign(a c) floor(|a| |c| / 256) with cs = (C[a] + 8) >> 4, sn = (C[a + 192] + 8) >> 4:  tx = T(dx, cs) + T(dy, sn) (depth),
-;   ty = T(dy, cs) - T(dx, sn) (lateral); tx < 64 (behind or closer than 1/4 cell): not drawn;
-;   hgt = HGT[tx >> 3], hpx = (h hgt) >> 4 rows (0: not drawn), wpx = hpx + (hpx >> 3) + (hpx >> 5) pixels (37/32 hpx: the walls' aspect);
-;   q = mulP(tx), off = floor(64 |ty| / q) (>= 192: not drawn), sxc = 64 +- off, L = sxc - (wpx >> 1);
+;   ty = T(dy, cs) - T(dx, sn) (lateral); tx <= 0 (the centre not in front of the viewer): not drawn;
+;   dp = max(tx, 64), the projection depth (a nearer billboard looks as if it were at 64: contract section 3, "Near billboards");
+;   hgt = HGT[dp >> 3] (= HGT[tx >> 3]: the table is 48 up to depth 263), hpx = (h hgt) >> 4 rows (0: not drawn), wpx = hpx + (hpx >> 3) + (hpx >> 5) pixels (37/32 hpx: the walls' aspect);
+;   q = mulP(dp), off = floor(64 |ty| / q) (>= 192: not drawn), sxc = 64 +- off, L = sxc - (wpx >> 1);
 ;   ustep = wb (RECIP[wpx] >> 5), vstep = floor(h RECIP[hpx] / 256).
-; Then the drawable ones are sorted far to near (tx descending, equal tx: lower instance first) and drawn (bb_draw): ray j (centre pixel
+; Then the drawable ones are sorted far to near (the true depth tx descending, equal tx: lower instance first) and drawn (bb_draw): ray j (centre pixel
 ; xc = j colw + colw / 2) is a column of the billboard when L <= xc < L + wpx and tx < its wall distance; its source column
 ; u = floor((xc - L) ustep / 256); window rows from max(0, top) to 48 + hgt - 1 (top = 48 + hgt - hpx), source row
-; v = floor((r - top) vstep / 256); per pixel bg = (bg AND mask) OR image over the colw bits.  BB_TAB[i] = (tx, min(127, max(0, sxc))) for an
+; v = floor((r - top) vstep / 256); per pixel bg = (bg AND mask) OR image over the colw bits.  BB_TAB[i] = (dp, min(127, max(0, sxc))) for an
 ; instance with at least one column drawn, else (0, $FFFF).
 ; The rows are drawn by code generated per billboard into RAY_BCODE: per byte column LD A,(HL), per column BIT b,(IX+mask) / JR NZ / AND ~cm /
 ; BIT b,(IX+image) / JR Z / OR cm (16 bytes), LD (HL),A, INC L; then JP to a RAM row tail (ray.asm BT_*): screen down, the source row, JP NZ back.
     ASSERT RAY_BCODE_LEN >= 64*16+16*3+5 && RAY_BCODE+RAY_BCODE_LEN <= RAY_DISTL && (RAY_DISTL&$FF) == 0 && RAY_DISTH == RAY_DISTL+$40
     ; (no ORG: included by ray.asm)
 
-BR_TX           EQU 0           ; word: depth (8.8)
+BR_TX           EQU 0           ; word: the TRUE depth tx (8.8, >= 1): the wall test and the draw order; BB_TAB gets max(tx, 64)
 BR_L            EQU 2           ; word: the left pixel edge (signed)
 BR_WPX          EQU 4           ; byte: width in pixels
 BR_HPX          EQU 5           ; byte: height in rows
@@ -101,9 +102,9 @@ ray_bb:
 ;   tx = (-1)^s1 (P1 + (-1)^(s1 xor s2) P2)   P1 = |T(dx, cs)|, P2 = |T(dy, sn)|
 ;   ty = (-1)^s3 (P3 - (-1)^(s1 xor s2) P4)   P3 = |T(dy, cs)|, P4 = |T(dx, sn)|
 ; exactly the integers of the signed sums (every value within +-16,382: no overflow).
-; Behind the viewer without the full products, conservative (it rejects only instances with tx < 64, which are never drawn):
+; Behind the viewer without the full products, conservative (it rejects only instances with tx <= 0, which are never drawn):
 ;   * s1 = s2 = 1: both terms are <= 0, so tx <= 0: rejected before any multiply;
-;   * s1 = 1 (then s2 = 0): tx = P2 - P1 <= P2, so P2 <= 63 proves tx <= 63: rejected before P1.  P2 = 64 with P1 = 0 is tx = 64 (drawn).
+;   * s1 = 1 (then s2 = 0): tx = P2 - P1 <= P2, so P2 = 0 proves tx <= 0: rejected before P1.  P2 = 1 with P1 = 0 is tx = 1 (drawn).
 bb_project:
     ld (R_BI),a
     add a,a
@@ -177,9 +178,8 @@ bb_project:
     jr .t2
 .s1:
     ld a,l                      ; s1 = 1 (s2 = 0): tx = P2 - P1 <= P2
-    and $C0
     or h
-    ret z                       ; P2 <= 63: tx <= 63, not drawn
+    ret z                       ; P2 = 0: tx <= 0, not drawn
     push hl
     ld de,(R_T0+2)
     call RAY_MULC+2             ; HL = P1
@@ -191,14 +191,11 @@ bb_project:
     bit 7,h
     ret nz                      ; behind the viewer
     ld a,h
-    or a
-    jr nz,.far
-    ld a,l
-    cp 64
-    ret c                       ; closer than 1/4 cell
-.far:
-    ld (R_T0+8),hl
-    call mul_p                  ; HL = q = mulP(tx) (>= 37; B, C stay)
+    or l
+    ret z                       ; tx = 0: beside the viewer or on it
+    ld (R_T0+8),hl              ; the true depth
+    call bb_dp                  ; HL = dp
+    call mul_p                  ; HL = q = mulP(dp) (>= 37; B, C stay)
     push hl
     ; ty
     ld de,(R_T0+2)
@@ -333,7 +330,7 @@ bb_project:
     ld hl,(R_T0+8)
     ld (iy+BR_TX),l
     ld (iy+BR_TX+1),h
-    srl h                       ; hgt = HGT[tx >> 3] (tx <= 11,585: no clamp needed)
+    srl h                       ; hgt = HGT[tx >> 3] (tx <= 11,585: no clamp needed; tx 1..63 reads the same 48 as dp)
     rr l
     srl h
     rr l
@@ -466,7 +463,7 @@ bb_project:
     sub e
     inc c
     ld a,(bc)
-    sbc a,d                     ; carry when depth[j - 1] < tx (both 64..11,585)
+    sbc a,d                     ; carry when depth[j - 1] < tx (true depths, both 1..11,585)
     jr nc,.at
     ld a,(hl)                   ; BLIST[j] = BLIST[j - 1]
     inc l
@@ -490,6 +487,17 @@ recip_a:
     ld e,(hl)
     inc hl
     ld d,(hl)
+    ret
+
+; bb_dp: HL = a true depth tx (>= 1) -> HL = max(tx, 64), the projection depth.  Clobbers AF.
+bb_dp:
+    ld a,h
+    or a
+    ret nz
+    ld a,l
+    cp 64
+    ret nc
+    ld l,64
     ret
 
 ; abs_hl: HL = |HL|.  Clobbers AF.
@@ -728,16 +736,17 @@ bb_draw:
     inc a
     ret z                       ; no column drawn
     ; ---- BB_TAB ----
+    ld hl,(R_T0+13)
+    call bb_dp
+    ex de,hl                    ; DE = the depth DEPTH() reads: dp
     ld a,(R_BI)
     add a,a
     add a,a
     ld l,a                      ; (BB_TAB is page aligned: ASSERT below)
     ld h,BB_TAB>>8
-    ld a,(R_T0+13)
-    ld (hl),a
+    ld (hl),e
     inc l
-    ld a,(R_T0+14)
-    ld (hl),a
+    ld (hl),d
     inc l
     ld a,(iy+BR_COL)
     ld (hl),a

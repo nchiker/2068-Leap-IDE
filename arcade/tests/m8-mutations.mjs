@@ -82,14 +82,26 @@ const MUTANTS = [
   ['RST_ODD restores LD (HL),B', [E('boot.asm', '    ld (hl),$71                 ; LD (HL),C', '    ld (hl),$70                 ; LD (HL),C')]],
   ['RST_EVEN does not restore its unit', [E('boot.asm', '    dec hl\n    ld (hl),$70                 ; LD (HL),B: the unit\'s first byte again', '    dec hl\n    nop\n    nop                         ; LD (HL),B: the unit\'s first byte again')]],
   // ---- billboards ----
-  ['bb: the 1/4-cell cull at 32', [E(BB, '    ld a,l\n    cp 64\n    ret c                       ; closer than 1/4 cell', '    ld a,l\n    cp 32\n    ret c                       ; closer than 1/4 cell')]],
+  // RETIRED 2026-11-27: 'bb: the 1/4-cell cull at 32' -- the code it changed (CP 64 / RET C, "closer than 1/4 cell") is gone: since the near-billboard
+  // fix (contract section 3, "Near billboards") no depth of 1 or more is rejected.  Its successors are the "near:" mutants below.
+  ['near: the old 1/4-cell cull is back (depths 1..63 not drawn)', [E(BB, '    call bb_dp                  ; HL = dp\n    call mul_p', '    ld a,h\n    or a\n    jr nz,.nc\n    ld a,l\n    cp 64\n    ret c\n.nc:\n    call mul_p')]],
+  ['near: tx = 0 is not rejected (a billboard beside or on the viewer is drawn)', [E(BB, '    ret z                       ; tx = 0: beside the viewer or on it', '    nop                         ; tx = 0: beside the viewer or on it')]],
+  ['near: the screen position uses the true depth (no clamp before mulP)', [E(BB, '    call bb_dp                  ; HL = dp\n    call mul_p', '    nop\n    nop\n    nop\n    call mul_p')]],
+  ['near: DEPTH() reports the true depth (no clamp for BB_TAB)', [E(BB, '    ld hl,(R_T0+13)\n    call bb_dp\n    ex de,hl', '    ld hl,(R_T0+13)\n    nop\n    nop\n    nop\n    ex de,hl')]],
+  ['near: the clamp is to 32', [E(BB, '    ld l,64\n    ret', '    ld l,32\n    ret')]],
+  ['near: the clamp ignores the high byte (depth 256 + 0..63 clamped too)', [E(BB, 'bb_dp:\n    ld a,h\n    or a\n    ret nz', 'bb_dp:\n    ld a,h\n    or a\n    nop')]],
+  ['near: the wall test uses the projection depth (hidden by any wall within 64)', [E(BB, '    ld a,(iy+BR_TX)\n    ld (R_T0+13),a\n    ld a,(iy+BR_TX+1)\n    ld (R_T0+14),a', '    ld l,(iy+BR_TX)\n    ld h,(iy+BR_TX+1)\n    call bb_dp\n    ld (R_T0+13),hl')]],
+  ['near: the record keeps the projection depth (wall test and draw order lose the true depth)', [E(BB, '    ld hl,(R_T0+8)\n    ld (iy+BR_TX),l', '    ld hl,(R_T0+8)\n    call bb_dp\n    ld (iy+BR_TX),l'), E(BB, '    ld de,(R_T0+8)              ; DE = tx', '    ld l,(iy+BR_TX)\n    ld h,(iy+BR_TX+1)\n    ex de,hl                    ; DE = tx')]],
   ['bb: an instance outside the map in x is drawn', [E(BB, '    ld hl,(VD_XMAX)\n    or a\n    sbc hl,de\n    ret c                       ; x outside the map', '    ld hl,(VD_XMAX)\n    or a\n    sbc hl,de\n    nop                         ; x outside the map')]],
   ['bb: ty = T(dy, cs) + T(dx, sn)', [E(BB, '    ld a,b\n    xor c\n    jp m,.y1', '    ld a,b\n    xor c\n    jp p,.y1')]],
   ['bb: the sign of ty ignores s2 (s3 wrong)', [E(BB, '    xor e\n    xor c\n    xor h', '    xor e\n    nop\n    xor h')]],
   ['bb: tx = P1 + P2 when T(dy, sn) <= 0', [E(BB, '    bit 7,c\n    jr nz,.s2', '    bit 7,c\n    nop\n    nop')]],
   ['bb: tx = P1 - P2 when T(dx, cs) <= 0 (not P2 - P1)', [E(BB, '    ex de,hl\n    pop hl\n    or a\n    sbc hl,de                   ; tx = P2 - P1', '    pop de\n    nop\n    or a\n    sbc hl,de                   ; tx = P2 - P1')]],
   // B1's early behind-the-viewer reject (docs/ARCADE_BILLBOARDS_CONTRACT.md section 5): each mutant rejects drawable instances
-  ['bb: the early reject at P2 <= 127 (tx = 64..127 lost)', [E(BB, '    and $C0\n    or h\n    ret z                       ; P2 <= 63', '    and $80\n    or h\n    ret z                       ; P2 <= 63')]],
+  // (2026-11-27: the reject is P2 = 0 since the near-billboard fix; this mutant was 'the early reject at P2 <= 127 (tx = 64..127 lost)' on the old P2 <= 63)
+  ['bb: the early reject at P2 <= 127 (tx = 1..127 lost)', [E(BB, '    or h\n    ret z                       ; P2 = 0: tx <= 0, not drawn', '    and $80\n    or h\n    ret z                       ; P2 = 0: tx <= 0, not drawn')]],
+  ['near: the early reject keeps the old bound P2 <= 63', [E(BB, '    or h\n    ret z                       ; P2 = 0: tx <= 0, not drawn', '    and $C0\n    or h\n    ret z                       ; P2 = 0: tx <= 0, not drawn')]],
+  ['near: the early reject takes P2 = 1 too (tx = 1 lost)', [E(BB, '    or h\n    ret z                       ; P2 = 0: tx <= 0, not drawn', '    and $FE\n    or h\n    ret z                       ; P2 = 0: tx <= 0, not drawn')]],
   ['bb: every sign case takes the T(dx, cs) <= 0 path (and its early reject)', [E(BB, '    bit 7,b\n    jr nz,.s1', '    bit 7,b\n    jr .s1')]],
   ['bb: the sign reject when only T(dx, cs) <= 0', [E(BB, '    and c\n    ret m                       ; s1 = s2 = 1', '    or a\n    ret m                       ; s1 = s2 = 1')]],
   ['bb: wpx without the hpx >> 5 term', [E(BB, '    ld c,a\n    srl a\n    srl a\n    add a,c\n    add a,b\n    ld (iy+BR_WPX),a', '    ld c,a\n    srl a\n    srl a\n    ld a,c\n    add a,b\n    ld (iy+BR_WPX),a')]],
@@ -112,7 +124,7 @@ const MUTANTS = [
   ['bb: K not patched (the row restarts one byte right)', [E(BB, '    ld de,BT_F                  ; fraction only\n    ld a,b\n    ld (BT_F_K+1),a', '    ld de,BT_F                  ; fraction only\n    ld a,b\n    nop\n    nop\n    nop')]],
   ['bb: the first row\'s source v0 ignores the rows above the window', [E(BB, '    neg\n    ld c,a                      ; k0 = -top', '    neg\n    ld c,0                      ; k0 = -top')]],
   ['bb: the u accumulator starts at 0 (k0 ignored)', [E(BB, '    call mul8x16c\n    ld h,l\n    ld l,c\n    push hl', '    call mul8x16c\n    ld hl,0\n    nop\n    push hl')]],
-  ['bb: BB_TAB depth not written', [E(BB, '    ld a,(R_T0+13)\n    ld (hl),a\n    inc l\n    ld a,(R_T0+14)', '    ld a,(R_T0+13)\n    nop\n    inc l\n    ld a,(R_T0+14)')]],
+  ['bb: BB_TAB depth not written', [E(BB, '    ld (hl),e\n    inc l\n    ld (hl),d\n    inc l\n    ld a,(iy+BR_COL)', '    nop\n    inc l\n    ld (hl),d\n    inc l\n    ld a,(iy+BR_COL)')]],
   ['bb: the RAM tail with the fraction does not add the integer step', [E(RA, '    add ix,de\n    exx\n    add ix,de\n    exx\n    dec b', '    add ix,de\n    exx\n    nop\n    nop\n    exx\n    dec b')]],
   ['layout: the row code buffer 1,024 bytes with the distances right after it (the widest code overwrites them)', [
     E('layout.inc', 'RAY_BCODE_LEN   EQU $0500', 'RAY_BCODE_LEN   EQU $0400'), E('layout.inc', 'RAY_DISTL       EQU $F700', 'RAY_DISTL       EQU $F600'),
@@ -147,24 +159,36 @@ if (checkOnly) {
   process.exit(bad ? 1 : 0);
 }
 
-// the unmutated suites must pass in their quick form first (else every mutant would count as killed)
-for (const t of TESTS) {
-  const r = spawnSync('node', [join(HERE, t)], { encoding: 'utf8', timeout: 600000, env: { ...process.env, M8_QUICK: '1' } });
-  if (r.status !== 0) { console.log(`the unmutated ${t} fails in its quick form: no mutation run\n` + ((r.stdout ?? '') + (r.stderr ?? '')).split('\n').filter((l) => /FAIL/.test(l)).join('\n')); process.exit(1); }
-}
 const tmp = join(ARCADE, 'build', `m8mut-${process.pid}`);
 let killed = 0;
 const survived = [], broken = [];
+/** A fresh scratch tree: arcade/{runtime,tools,tests}, and tsrun and src linked (m8-common.mjs imports src/tools/raycast-ref.js). */
+function scratch() {
+  const root = join(tmp, 'root');
+  rmSync(root, { recursive: true, force: true });
+  mkdirSync(join(root, 'arcade'), { recursive: true });
+  for (const d of ['runtime', 'tools', 'tests']) cpSync(join(ARCADE, d), join(root, 'arcade', d), { recursive: true });
+  mkdirSync(join(root, 'arcade/build/v4'), { recursive: true });
+  symlinkSync(TSRUN, join(root, 'tsrun'));
+  symlinkSync(join(ARCADE, '../src'), join(root, 'src'));
+  return root;
+}
 try {
+  // the unmutated suites must pass in their quick form first, IN A SCRATCH TREE (else every mutant would count as killed).  (Until 2026-11-27 this ran in
+  // the real tree; the scratch tree had no src/ after the wall reference moved there on 2026-11-16, so every suite crashed there and every mutant "died".)
+  const base = scratch();
+  for (const t of TESTS) {
+    const r = spawnSync('node', [join(base, 'arcade/tests', t)], { encoding: 'utf8', timeout: 600000, env: { ...process.env, M8_QUICK: '1' } });
+    if (r.status !== 0) {
+      console.log(`FAIL: the unmutated ${t} fails in its quick form in the scratch tree: no mutation run\n` + ((r.stdout ?? '') + (r.stderr ?? '')).split('\n').filter((l) => /FAIL|Error/.test(l)).join('\n'));
+      rmSync(tmp, { recursive: true, force: true });
+      process.exit(1);
+    }
+  }
   for (const [mi, [name, edits]] of MUTANTS.entries()) {
     if (only && !name.includes(only)) continue;
     if (mi % shardN !== shardI) continue;
-    const root = join(tmp, 'root');
-    rmSync(root, { recursive: true, force: true });
-    mkdirSync(join(root, 'arcade'), { recursive: true });
-    for (const d of ['runtime', 'tools', 'tests']) cpSync(join(ARCADE, d), join(root, 'arcade', d), { recursive: true });
-    mkdirSync(join(root, 'arcade/build/v4'), { recursive: true });
-    symlinkSync(TSRUN, join(root, 'tsrun'));
+    const root = scratch();
     let bad = false;
     for (const e of edits) {
       const p = join(root, 'arcade/runtime/v4', e.file);

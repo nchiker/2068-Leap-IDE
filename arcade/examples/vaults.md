@@ -63,7 +63,7 @@ corner: walk up to it), open it, and take the **treasure** (the goblet) in the v
   units a tick (128 degrees a second); walking is 44 units a tick (2.8 cells a second) along `(COSA(pa), SINA(pa))` scaled with `FXMUL`. **Collision is the game's own**: the move is
   made one axis at a time, when the two corners of the player's box (radius 40 units) on the side he moves toward are in empty cells (`WALL`); so he slides along a wall. Every other
   tick a probe 112 units ahead looks for wall type 4 (the door): with the key it is opened with `SETWALL`.
-* **Billboards are the sprite instances**: 16 in all (the most there are): the player's marker (a 16 x 16 solid that stands at the viewer, never drawn, there for `HIT`), 5 wraiths (16 x 16,
+* **Billboards are the sprite instances**: 16 in all (the most there are): the player's marker (a 16 x 16 solid that stands at the viewer, there for `HIT`; never drawn only because it is **exactly** on the viewer, depth 0: a billboard even 1 unit in front is drawn, as at depth 64), 5 wraiths (16 x 16,
   frames: float A, float B, hurt, burst), 5 gems and 3 potions and the key (8 x 8; the gem has a glint frame), the treasure (16 x 16, glint frame). Positions are 8.8 world
   coordinates, so `SHOW wr(i) AT ex(i), ey(i)` places a wraith directly. A billboard is drawn in the colours of the window cell it covers (it never writes attributes), so all of them
   are one-colour shapes, cyan on black above the horizon, cyan on blue below it; the `-` pixels in the art (eyes, facets) show the cell's paper.
@@ -101,6 +101,9 @@ single-steps the two recorded runs (the win run of 1,436 ticks walks the whole m
 
 * **The first 3 ticks cost about 399,000 / 398,000 / 162,000**: the runtime paints the boot HUD map (the 576 cells outside the window, into both display files; `redraw_dirty` 262,000 T-states).
   That is the runtime's boot, not the game.
+* **Since 2026-11-27** a billboard nearer than a quarter cell is drawn (as at depth 64) instead of vanishing, so a wraith in melee can be seen and
+  shot. In the recorded win run that makes 5 more ticks go over the budget (8 to 13 on the runtime of that day; `docs/ARCADE_RUNTIME_API_V4.md`,
+  "As built: near billboards"). The figures below are from before.
 * **The over-budget ticks** are the ones in which a wraith stands within a cell in front of the player (a 16 x 16 billboard that close costs about 72,000): they run at 5 refreshes (12 a second) for
   3 ticks. With two wraiths in front at once the cost is about 150,000 on top of the cast. The lose run never goes over: the wraiths come from the side or behind.
 * **Sweep** (`--sweep`: the viewer on every one of the 688 empty cells at 8 angles, 5,597 poses): the picture of the maze alone (walls, no billboards) costs median 118,417, 95th 130,683,

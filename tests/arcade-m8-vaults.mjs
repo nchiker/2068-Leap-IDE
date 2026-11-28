@@ -21,6 +21,8 @@
 //      runtime exists), also for the title / demo alternation and the start from the demo. The per-tick COSTS on the real runtime are measured by tests/arcade-m8-vaults-perf.mjs (not part of run-all: it is a measurement, and slow)
 //   7  the title on the real runtime: the 3D view is OFF (V_RAY = 0) in the title and ON in the demo and the game, the title's sprites are drawn (pixels in the corridor the picture leaves blank),
 //      the gems' tiles sparkle, in the scene order title -> demo -> title
+//   8  MELEE on the real runtime (the near-billboard fix, docs/ARCADE_RAY_BASELINE.md section 5): a wraith walks into a standing player; at every depth 1..63 it is drawn, SEEN >= 0
+//      and DEPTH 64, no hit is taken while it is in front of the viewer and undrawn, and it can be shot dead (the values are written into the machine's memory to set the scene)
 import { bootedMachine } from '../arcade/tests/fast-boot.mjs';
 import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname, resolve } from 'node:path';
@@ -403,6 +405,9 @@ const NEED_SOUND = { WIN: ['song', 'effect'], LOSE: ['song', 'effect'], ALT: ['s
       if (got.error) { check_(`${name} on the real runtime`, false, got.error); continue; }
       // the interpreter is fed the runtime's own BB_TAB (what the previous tick's draw left when PROC FRAME of tick t was entered)
       const billboard = (t, i) => { const b = got.snaps[t - 1]?.bb?.[i]; return b && b.col !== 0xFFFF ? { depth: b.depth, col: b.col } : undefined; };
+      // the player's marker (instance 0) stands exactly on the viewer (tx = 0): never drawn, although billboards nearer than 64 now are
+      const marker = got.snaps.filter((x) => x.bb[INST.me].col !== 0xFFFF).length, shown = got.snaps.filter((x) => x.sprites[INST.me].visible).length;
+      check_(`${name}: the player's marker is never drawn (it stands on the viewer: depth 0)`, marker === 0 && (name.startsWith('ALT') || shown > 0), `${marker} of ${got.snaps.length} samples drawn, shown in ${shown}`);
       const want = interpretVaults(n, stick, { billboard });
       let d = diffV4(got.snaps[0], want.init, 'after INIT');
       for (let t = 1; !d && t <= n; t++) d = diffV4(got.snaps[t], want.ticks[t - 1], `after tick ${t}`);
@@ -449,6 +454,53 @@ console.log('\n7. The title on the real runtime v4: the 3D view off, sprites dra
       // the sprites on the screen are the instances the interpreter has: the differential above (ALT run) compares SPR_TAB x, y, frame, so only the picture is checked here
       const sp = got.snaps[50].sprites.map((x, i) => (x.visible ? i : -1)).filter((i) => i >= 0).join();
       check_('the title shows instances 1, 6, 7, 11 and 14 (wraith, two gems, potion, key) and the demo instance 3 only', sp === '1,6,7,11,14' && got.snaps[200].sprites.filter((x) => x.visible).length === 1 && got.snaps[200].sprites[3].visible === 1, sp);
+    }
+  }
+}
+
+// =================================================================================================================
+console.log('\n8. Melee on the real runtime v4: a wraith walks into a standing player (docs/ARCADE_RAY_BASELINE.md section 5)');
+{
+  const R = loadRuntime('arcade/build/v4');
+  if (!R || R.rt.symbols.BB_TAB === undefined) skip_('melee on the real runtime', 'arcade/build/v4 is missing');
+  else {
+    const built = compile(SRC, { runtime: R.rt, image: R.img, assets: A });
+    const { cosa8, sina8, tmul } = await import('../arcade/tests/m8-common.mjs');
+    const PLACE = 40, N = PLACE + 100, W = INST.wr;
+    const addr = (n, i) => built.map.arrays[n].addr + 2 * i;
+    /** The player stands at (2944, 7040) (the longest empty run along +x) facing angle a; wraith 0, awake, starts at (+dx, +dy).  `from` = the sample from which fire is held. */
+    function melee(a, dx, dy, from = Infinity) {
+      let k = 0;                                   // sample k: PROC FRAME of tick k + 1 is about to run; SPR_TAB and BB_TAB are both tick k's
+      const extra = (m, SYM) => {
+        const wr = (at, v) => { m.ram[at] = v & 255; m.ram[at + 1] = (v >> 8) & 255; }, rd = (at) => ((m.ram[at] | (m.ram[at + 1] << 8)) << 16) >> 16;
+        if (k++ === PLACE) {
+          const v = built.map.vars, X = 2944, Y = 7040;
+          wr(v.PX, X); wr(v.PY, Y); wr(v.PA, a); wr(SYM.SPR_TAB + 2, X); wr(SYM.SPR_TAB + 4, Y);          // the player and its marker (instance 0)
+          wr(addr('EX', 0), X + dx); wr(addr('EY', 0), Y + dy); wr(addr('EA', 0), 1);
+        }
+        return { px: rd(built.map.vars.PX), py: rd(built.map.vars.PY), hp: rd(built.map.vars.HP), st: rd(built.map.vars.ST), eh: rd(addr('EH', 0)) };
+      };
+      const got = runReal(R, built, { ticks: N, stick: (t) => (t === FIRE_TICK || t > from ? 16 : 0), extra });
+      if (got.error) return { error: got.error };
+      const rows = got.snaps.slice(PLACE + 2).map((x) => {
+        const s = x.sprites[W], ex = x.extra, rx = s.x - ex.px, ry = s.y - ex.py, tx = tmul(rx, cosa8(a)) + tmul(ry, sina8(a));
+        return { tx, drawn: x.bb[W].col !== 0xFFFF, col: x.bb[W].col, depth: x.bb[W].depth, hp: ex.hp, eh: ex.eh, shown: s.visible, st: ex.st };
+      });
+      return { rows };
+    }
+    for (const [label, a, dx, dy] of [['east, 20 to the side', 0, 220, 20], ['east, starting 90 to the side', 0, 220, 90]]) {
+      const stand = melee(a, dx, dy), shoot = melee(a, dx, dy, PLACE + 12);
+      if (stand.error || shoot.error) { check_(`melee, ${label}`, false, stand.error ?? shoot.error); continue; }
+      const live = stand.rows.filter((r) => r.shown && r.eh > 0 && r.st === 1), front = live.filter((r) => r.tx >= 1), near = live.filter((r) => r.tx >= 1 && r.tx <= 63);
+      check_(`melee, ${label}, the player stands: the wraith comes nearer than 64 and every picture with it in front of the viewer draws it (SEEN >= 0; nearer than 64: DEPTH 64)`,
+        near.length >= 40 && front.every((r) => r.drawn) && near.every((r) => r.depth === 64), `${near.length} samples at depth 1..63, ${front.filter((r) => r.drawn).length} of ${front.length} in front drawn`);
+      let hits = 0, unseen = 0;
+      for (let i = 1; i < stand.rows.length; i++) if (stand.rows[i].hp < stand.rows[i - 1].hp) { hits++; if (!stand.rows[i].drawn) unseen++; }
+      check_(`melee, ${label}: it hurts, and every hit is taken with the wraith drawn`, hits >= 5 && unseen === 0, `${hits} hits (health ${stand.rows[0].hp} -> ${stand.rows.at(-1).hp}), ${unseen} with it undrawn`);
+      const dead = shoot.rows.findIndex((r) => r.eh === 0);
+      const nearHits = shoot.rows.filter((r, i) => i > 0 && r.eh < shoot.rows[i - 1].eh && shoot.rows[i - 1].tx >= 1 && shoot.rows[i - 1].tx <= 63 && shoot.rows[i - 1].drawn).length;
+      check_(`melee, ${label}, fire held: the wraith is shot dead, with hits that land while it is nearer than 64`, dead > 0 && nearHits >= 1 && shoot.rows[dead].hp > 0,
+        `dead at sample ${dead}, health ${shoot.rows[Math.max(0, dead)].hp}, ${nearHits} of 3 hits on a picture with depth 1..63`);
     }
   }
 }

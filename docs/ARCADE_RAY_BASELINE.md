@@ -39,7 +39,7 @@ it hides what is more than 7 cells away).
 ## 4. Facts that replace the Doom note's UNVERIFIED items
 - **Near billboards:** `HGT` is 48 for distance index <= 32 (up to about 1.03 cells), so a billboard stops growing there. Cost and look are the same
   at 1 cell and at 80/256. Doom's growth from 0.9 to 0.26 cell does not happen in v4. The largest case for a 32x32 asset was not measured.
-- **Rejected when near:** `tx < 64` (1/4 cell) is not drawn, and then `BB_TAB` is "not drawn".
+- **Rejected when near:** `tx < 64` (1/4 cell) is not drawn, and then `BB_TAB` is "not drawn". (As measured; fixed later the same day, section 5.)
 - **Sampler:** `u = floor((xc - L) * ustep / 256)`, `xc` the ray's centre pixel. The first source column sampled depends on where `L` falls against
   the ray grid; it is not fixed at column 0. Doom's "draw from column 0, empty right margin" rule does not carry over as stated.
 - **No draw budget** and no sprite cost table in `raybb.asm` (`skip.asm` is the 2D sprite skip analysis). Every shown, drawable billboard is drawn.
@@ -50,7 +50,11 @@ it hides what is more than 7 cells away).
 - **Room:** the runtime is 15,586 of 16,384 bytes (**798 free**). This limits stages 2 and 3; Doom's cast uses four loop copies and more tables.
 - **Cast:** per-ray `axis` (normalise, reciprocal lookup) for both axes, per-frame generated multipliers, DDA in RAM with patched deltas.
 
-## 5. BUG: a Vaults wraith in melee is invisible and cannot be shot
+## 5. BUG (FIXED 2026-11-27, branch `ray-fix-near-bb`): a Vaults wraith in melee is invisible and cannot be shot
+**Fixed in the runtime** (option (b) below, owner-approved): `ARCADE_RAYCASTER_CONTRACT.md` section 3, "Near billboards"; as built, cost and
+what the fix does not cover (a wraith whose centre is on or behind the viewer plane): `ARCADE_RUNTIME_API_V4.md`, "As built: near billboards".
+The numbers elsewhere in this file are from the runtime **before** the fix (sizes: now 15,593 bytes, 791 free). The text below is as found.
+
 `MOVEEN` steps toward the player until both axis distances are at most `ESTEP` = 28, so at most about 40/256 away. The runtime does not draw below 64.
 `SEEN` is then -1, so `SHOOT` skips it, while `HIT` still hurts the player.
 Reproduced on the real v4 runtime by placing an awake wraith 220 units ahead of a player who does not move (values written to memory, ticks sampled

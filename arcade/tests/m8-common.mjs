@@ -30,24 +30,26 @@ import { s16, HGT, RECIP, mulP, cosa8, sina8, castPos, colMask, VIEW, loadMap, r
 /** T(a, c) = sign(a c) floor(|a| |c| / 256). */
 export const tmul = (a, c) => Math.sign(a) * Math.sign(c) * Math.floor(Math.abs(a) * Math.abs(c) / 256);
 /**
- * Project an instance { x, y (unsigned 8.8), asset { h, wb } } for a pose: null when not drawable, else { tx, ty, hgt, hpx, wpx, sxc, L, col,
- * ustep, vstep }.  mapW / mapH bound the positions.
+ * Project an instance { x, y (unsigned 8.8), asset { h, wb } } for a pose: null when not drawable, else { tx, dp, ty, hgt, hpx, wpx, sxc, L,
+ * col, ustep, vstep }.  mapW / mapH bound the positions.  tx is the true depth (wall depth test, draw order); dp = max(tx, 64) is the
+ * projection depth (size, screen position, BB_TAB's depth): contract section 3, "Near billboards".
  */
 export function projectBB(inst, a, pose, mapW, mapH) {
   if (inst.x > mapW * 256 - 1 || inst.y > mapH * 256 - 1) return null;
   const p = castPos(pose), cs = cosa8(pose.a), sn = sina8(pose.a), dx = inst.x - p.x, dy = inst.y - p.y;
   const tx = tmul(dx, cs) + tmul(dy, sn);
-  if (tx < 64) return null;
-  const hgt = HGT[Math.min(tx >> 3, 1535)], hpx = (a.h * hgt) >> 4;
+  if (tx <= 0) return null;
+  const dp = Math.max(tx, 64);
+  const hgt = HGT[Math.min(dp >> 3, 1535)], hpx = (a.h * hgt) >> 4;
   if (hpx === 0) return null;
   const wpx = hpx + (hpx >> 3) + (hpx >> 5);                       // 37/32 hpx: the horizontal / vertical scale of the walls
   const ustep = a.wb * (RECIP[wpx] >> 5), vstep = Math.floor(a.h * RECIP[hpx] / 256);
-  const ty = tmul(dy, cs) - tmul(dx, sn), q = mulP(tx), aty = Math.abs(ty);
+  const ty = tmul(dy, cs) - tmul(dx, sn), q = mulP(dp), aty = Math.abs(ty);
   if ((aty >> 2) >= q) return null;
   const off = Math.floor(64 * aty / q);
   if (off >= 192) return null;
   const sxc = 64 + (ty < 0 ? -off : off), L = sxc - (wpx >> 1);
-  return { tx, ty, hgt, hpx, wpx, sxc, L, col: Math.max(0, Math.min(127, sxc)), ustep, vstep };
+  return { tx, dp, ty, hgt, hpx, wpx, sxc, L, col: Math.max(0, Math.min(127, sxc)), ustep, vstep };
 }
 /**
  * Draw the billboards of a pose over walls already in `bitmap` (the cast's dist[] for the depth test); insts: [{ visible, x, y, frame, asset }],
@@ -81,7 +83,7 @@ export function drawBillboards(bitmap, cast, insts, assets, pose, mapW, mapH) {
         if (im) bitmap[adr] |= cm;
       }
     }
-    if (drawn) bb[i] = { depth: p.tx, col: p.col };
+    if (drawn) bb[i] = { depth: p.dp, col: p.col };
   }
   return bb;
 }

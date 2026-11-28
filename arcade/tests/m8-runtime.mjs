@@ -444,15 +444,22 @@ console.log('\n4b. Billboard records and the draw list against the reference pro
       ok === n && env.listed > n * 2, first ?? `${env.listed} records checked, ${env.drawn} billboards drawn`);
     // (2) the edges, one instance at a time (instance 4: 16 x 16), the others hidden; the cast position at cell (5, 10).  [angle, dx, dy, drawable]
     //   a = 2: cs = 256, sn = 13; a = 62: cs = 13, sn = 256; a = 0: cs = 256, sn = 0; a = 32: cs = sn = 181.
+    // (2026-11-27, near billboards: tx 1..63 was "not drawn" and is now projected at 64, so those rows are drawable while the offset stays below
+    // 192; the rows with tx <= 0 stay not drawn.  New rows: tx = 0 and 1 on every path of the early rejects.)
     const EDGES = [
-      [2, 64, -10, true], [2, 63, -10, false], [2, 65, -10, true], [2, 64, -20, false], [2, 65, -20, true], [2, 66, -20, true],   // s2 = 1: P1 = 63 / 64 / 65; P2 = 0 / 1
-      [2, 64, 10, true], [2, 63, 10, false], [2, 64, 0, true], [2, 63, 0, false],                                                 // s2 = 0
-      [62, -10, 64, true], [62, -20, 64, false], [62, -20, 65, true], [62, 0, 63, false], [62, -10, 63, false],                     // s1 = 1, s2 = 0: tx = P2 - P1
-      [0, 64, -1, true], [0, 63, -1, false], [0, 64, 1, true], [0, -64, -1, false], [0, -1, 0, false], [0, 0, -1, false],         // sn = 0
-      [32, 91, -1, true], [32, 90, -1, false], [32, 91, -2, false], [32, 92, -2, true], [32, -100, -100, false], [32, 100, -91, false], [32, 182, -91, false], [32, 60, 60, true],   // P1, P2 near 64; P1 = P2 = 42 (tx 84)
-      [2, -100, -100, false], [2, -100, 5, false], [130, 100, 100, false], [130, -64, 10, true], [130, -63, 10, false], [194, -10, -64, true], [194, -10, -63, false],
+      [2, 64, -10, true], [2, 63, -10, true], [2, 65, -10, true], [2, 64, -20, true], [2, 65, -20, true], [2, 66, -20, true],       // s2 = 1: P1 = 63 / 64 / 65; P2 = 0 / 1
+      [2, 64, 10, true], [2, 63, 10, true], [2, 64, 0, true], [2, 63, 0, true],                                                    // s2 = 0
+      [62, -10, 64, true], [62, -20, 64, true], [62, -20, 65, true], [62, 0, 63, true], [62, -10, 63, true],                         // s1 = 1, s2 = 0: tx = P2 - P1
+      [0, 64, -1, true], [0, 63, -1, true], [0, 64, 1, true], [0, -64, -1, false], [0, -1, 0, false], [0, 0, -1, false],            // sn = 0
+      [32, 91, -1, true], [32, 90, -1, true], [32, 91, -2, true], [32, 92, -2, true], [32, -100, -100, false], [32, 100, -91, false], [32, 182, -91, false], [32, 60, 60, true],   // P1, P2 near 64; P1 = P2 = 42 (tx 84)
+      [2, -100, -100, false], [2, -100, 5, false], [130, 100, 100, false], [130, -64, 10, true], [130, -63, 10, true], [194, -10, -64, true], [194, -10, -63, true],
       [0, 600, 1037, true], [0, 600, 1038, false], [0, 600, -1037, true], [0, 600, -1038, false],                                  // off = 191 / 192 (q = 346)
       [0, 600, 1383, false], [0, 600, 1384, false], [0, 64, 34, true], [0, 64, -34, true], [0, 64, 110, true], [0, 64, 111, false], // off 255 / 256; off 190 / 192 at tx = 64 (q = 37)
+      // near: q = mulP(64) = 37 for every tx 1..64
+      [0, 1, 0, true], [0, 2, 0, true], [0, 1, 110, true], [0, 1, 111, false], [0, 1, -110, true], [0, 1, -111, false], [0, 63, 110, true], [0, 63, 111, false],
+      [0, 0, 0, false], [0, 0, 1, false], [0, 0, 28, false], [0, 0, -28, false], [0, -1, 28, false], [0, -63, 0, false],             // tx = 0 and behind
+      [32, 0, 0, false], [32, 1, 0, false], [32, 2, 0, true], [32, 1, -1, false], [32, 10, -10, false], [32, -1, 1, false],          // products flooring to 0 / cancelling
+      [62, -1, 1, true], [62, -20, 1, false], [62, -20, 2, true], [62, -1, 0, false], [62, -20, 0, false],                          // s1 = 1: P2 = 0 (the early reject), 1 with P1 = 0 or 1
     ];
     let eOk = 0, eFirst = null, eDrawable = 0;
     EDGES.forEach(([a, dx, dy, drawable], k) => {
@@ -479,6 +486,116 @@ console.log('\n4b. Billboard records and the draw list against the reference pro
       if (e) tFirst ??= `scene ${k}: ${e}`; else tOk++;
     }
     check(`colw ${colw}: 16 instances at a few depths in scattered order: the list is far to near, equal depths in instance order (${tOk} scenes)`, tFirst === null, tFirst ?? '');
+
+    // ---- 4c. near billboards (contract section 3, "Near billboards"): 1 <= tx <= 63 is drawn as if at depth 64; tx <= 0 is not drawn -----------
+    /** Place instances ([[i, x, y, frame]], the others hidden). */
+    const only = (list) => { model.insts.forEach((s) => { s.visible = false; }); for (const [i, x, y, frame = 0] of list) Object.assign(model.insts[i], { visible: true, x: x & 0xFFFF, y: y & 0xFFFF, frame }); };
+    /** Render the placed instances on the machine alone (no reference): { win: the 6,144 bytes, bb: BB_TAB's 64 bytes, n: R_BN }. */
+    const shot = (pose, k) => {
+      model.insts.forEach((s, i) => { const b = S.SPR_TAB + 8 * i; m.ram[b] = s.visible ? 1 : 0; R.wr16(m, b + 2, s.x); R.wr16(m, b + 4, s.y); m.ram[b + 6] = s.frame; });
+      m.ram.set(garbage(k + 2100), k & 1 ? 0x6000 : 0x4000);
+      const got = R.renderAt(m, S, pose, k & 1);
+      return { win: got.bitmap.slice(), bb: Array.from(m.ram.slice(S.BB_TAB, S.BB_TAB + 64)), n: m.ram[S.R_BN] };
+    };
+    const bbOf = (s, i) => [s.bb[4 * i] | (s.bb[4 * i + 1] << 8), s.bb[4 * i + 2] | (s.bb[4 * i + 3] << 8)];
+    const same = (a, b) => R.diffCount(a.win, b.win) === 0 && a.bb.join() === b.bb.join();
+    const NEAR = [1, 2, 3, 5, 8, 13, 16, 24, 31, 32, 33, 47, 48, 55, 56, 62, 63];
+    const base = { x: 5 * 256 + 100, y: 10 * 256 + 60 };
+    // (a) on the machine itself, no reference: facing east (tx = dx, ty = dy exactly), the picture and BB_TAB at depth 1..63 equal the ones at depth 64
+    {
+      const pose = { ...base, a: 0 };
+      const LAT = QUICK ? [0, 28, -40, 52, -69, 110, 111] : [0, 1, -1, 16, -16, 28, -28, 40, -40, 52, -52, 69, -69, 100, 110, -110, 111, -111, 200];
+      let n = 0, drawn = 0, first = null, centred = 0, centredAll = 0, k = 0;
+      for (const [i, name] of [[4, '16 x 16'], [5, '32 x 32'], [3, '8 x 8']]) for (const lat of LAT) {
+        only([[i, pose.x + 64, pose.y + lat, 1]]);
+        const at64 = shot(pose, k), walls = (only([]), shot(pose, k));
+        for (const d of (QUICK ? [1, 5, 32, 63] : NEAR)) {
+          only([[i, pose.x + d, pose.y + lat, 1]]);
+          const g = shot(pose, k); n++;
+          if (!same(g, at64)) first ??= `${name} depth ${d} lateral ${lat}: differs from depth 64 (BB_TAB ${bbOf(g, i)} / ${bbOf(at64, i)}, ${R.diffCount(g.win, at64.win)} bytes)`;
+          const [dp, col] = bbOf(g, i);
+          if (col !== 0xFFFF) { drawn++; if (dp !== 64 || R.diffCount(g.win, walls.win) === 0) first ??= `${name} depth ${d} lateral ${lat}: BB_TAB ${dp},${col}`; }
+          if (Math.abs(lat) <= 40) { centredAll++; if (col !== 0xFFFF) centred++; }
+        }
+        k++;
+      }
+      check(`colw ${colw}: near billboards, on the machine alone: at every depth 1..63 the picture and BB_TAB equal those at depth 64 (8 x 8, 16 x 16, 32 x 32; ${n} renders, ${drawn} drawn); every one within 40 of the middle is drawn, DEPTH 64`,
+        first === null && centred === centredAll && centredAll > 20 && drawn > n / 3, first ?? `${centred} of ${centredAll} within 40 drawn`);
+    }
+    // (b) every direction against the reference: the instance placed at about (depth, lateral) of the camera frame, depths -70..70
+    {
+      const ANG = QUICK ? [2, 32, 62, 130, 230] : [0, 2, 17, 32, 45, 62, 64, 96, 128, 130, 160, 194, 230, 255];
+      let n = 0, ok2 = 0, first = null, near = 0, nearDrawn = 0, notIn = 0, k = 0;
+      for (const a of ANG) for (const d of [-70, -63, -20, -2, 0, 2, 3, 9, 20, 33, 48, 62, 63, 64, 65, 70]) for (const lat of [0, 23, -23, 45, -45, 120]) {
+        if (QUICK && (k++ % 3)) continue;
+        const pose = { ...base, a }, cp = R.castPos(pose), cs = R.cosa8(a), sn = R.sina8(a);
+        const i = [4, 5, 3][n % 3];
+        only([[i, cp.x + Math.round((d * cs - lat * sn) / 256), cp.y + Math.round((d * sn + lat * cs) / 256), n % 3]]);
+        const p = R.projectBB(model.insts[i], model.assets[model.insts[i].asset], pose, mw, mh);
+        const tx = R.tmul(model.insts[i].x - cp.x, cs) + R.tmul(model.insts[i].y - cp.y, sn);
+        if (tx <= 0) { notIn++; if (p) first ??= `a ${a} d ${d} lat ${lat}: the reference draws tx ${tx}`; }
+        if (tx >= 1 && tx <= 63) { near++; if (p) nearDrawn++; }
+        const e = probe(env, pose, n); n++;
+        if (e) first ??= `a ${a} depth ${d} lateral ${lat} (tx ${tx}): ${e}`; else ok2++;
+      }
+      check(`colw ${colw}: near and just-behind billboards at ${ANG.length} angles equal the reference (${ok2}/${n}; ${near} with tx 1..63, ${nearDrawn} of them drawable; ${notIn} with tx <= 0, none drawable)`,
+        first === null && near > (QUICK ? 40 : 300) && nearDrawn > (QUICK ? 30 : 250) && notIn > (QUICK ? 30 : 250), first ?? '');
+    }
+    // (c) several at once: near, far and behind mixed
+    {
+      let n = QUICK ? 15 : 60, ok2 = 0, first = null;
+      for (let k = 0; k < n; k++) {
+        const pose = R.randomPose(r, model.map, mw, mh), cp = R.castPos(pose), spread = r.pick([40, 70, 100, 160]);
+        model.insts.forEach((s) => Object.assign(s, { visible: r.chance(0.8), x: Math.max(0, cp.x + r.int(-spread, spread)), y: Math.max(0, cp.y + r.int(-spread, spread)), frame: r.int(0, 3) }));
+        const e = probe(env, pose, 2000 + k);
+        if (e) first ??= `scene ${k}: ${e}`; else ok2++;
+      }
+      check(`colw ${colw}: ${ok2}/${n} scenes of 16 instances around the viewer (within 160): equal the reference`, ok2 === n, first ?? '');
+    }
+    // (d) behind the viewer, and on it: still not drawn (the window is the walls alone)
+    {
+      const pose = { ...base, a: 0 };
+      only([]); const walls = shot(pose, 7);
+      let first = null, n = 0;
+      for (const d of [0, -1, -2, -32, -63, -64, -65, -600]) for (const lat of [0, 10, -10, 64]) {
+        only([[4, pose.x + d, pose.y + lat], [5, pose.x + d, pose.y + lat]]);
+        const g = shot(pose, 7); n++;
+        if (g.n !== 0 || R.diffCount(g.win, walls.win) !== 0 || bbOf(g, 4).join() !== '0,65535' || bbOf(g, 5).join() !== '0,65535') first ??= `depth ${d} lateral ${lat}: R_BN ${g.n}, BB_TAB ${bbOf(g, 4)} / ${bbOf(g, 5)}`;
+      }
+      check(`colw ${colw}: a billboard behind the viewer, beside it exactly, or on it (tx <= 0) is not drawn (${n} places)`, first === null, first ?? '');
+    }
+    // (e) the wall test uses the TRUE depth: the viewer 40 from the face of the pillar at cell (9, 10); a billboard in front of the face is drawn
+    // (although its projection depth 64 is farther than the wall), one past the face is hidden; at exactly the wall's distance the wall wins
+    {
+      const pose = { x: 9 * 256 - 40, y: 10 * 256 + 128, a: 0 }, cast = R.castFrame(model.map, pose, colw);
+      const W = cast.dist[cast.N >> 1];
+      only([]); const walls = shot(pose, 3);
+      let first = Math.max(...cast.dist) < 64 && Math.min(...cast.dist) === 40 && W === 40 ? null : `the wall distances are ${Math.min(...cast.dist)}..${Math.max(...cast.dist)}`;
+      for (const [d, vis] of [[1, true], [20, true], [39, true], [40, false], [41, false], [50, false], [63, false]]) {
+        only([[4, pose.x + d, pose.y]]);
+        const e = probe(env, pose, 3000 + d); if (e) first ??= `depth ${d}: ${e}`;
+        const g = shot(pose, 3);
+        if ((bbOf(g, 4)[1] !== 0xFFFF) !== vis || (R.diffCount(g.win, walls.win) !== 0) !== vis || (vis && bbOf(g, 4)[0] !== 64)) first ??= `depth ${d}: BB_TAB ${bbOf(g, 4)}, expected ${vis ? 'drawn' : 'hidden'}`;
+      }
+      check(`colw ${colw}: 40 from a wall, near billboards in front of it are drawn (DEPTH 64), at or past its distance they are hidden`, first === null, first ?? '');
+    }
+    // (f) the draw order among near billboards is the TRUE depth (DEPTH() reads 64 for all): the nearer one is on top whatever the instance order
+    {
+      const pose = { ...base, a: 0 };
+      let first = null;
+      const pics = [];
+      for (const [d4, d5, order] of [[50, 20, [4, 5]], [20, 50, [5, 4]], [63, 62, [4, 5]], [62, 63, [5, 4]], [30, 30, [4, 5]], [64, 10, [4, 5]], [10, 64, [5, 4]], [65, 64, [4, 5]]]) {
+        only([[4, pose.x + d4, pose.y + 3], [5, pose.x + d5, pose.y - 3, 1]]);
+        const e = probe(env, pose, 3100); if (e) first ??= `depths ${d4} / ${d5}: ${e}`;
+        const g = shot(pose, 3);
+        const got = [m.ram[S.RAY_BLIST], m.ram[S.RAY_BLIST + 1]];
+        if (got.join() !== order.join()) first ??= `depths ${d4} / ${d5}: draw order ${got}, expected ${order}`;
+        if (bbOf(g, 4)[0] !== Math.max(64, d4) || bbOf(g, 5)[0] !== Math.max(64, d5)) first ??= `depths ${d4} / ${d5}: DEPTH ${bbOf(g, 4)[0]} / ${bbOf(g, 5)[0]}`;
+        pics.push(g.win);
+      }
+      check(`colw ${colw}: near billboards are drawn far to near by their true depth (equal: instance order), and each reports DEPTH max(depth, 64)`,
+        first === null && R.diffCount(pics[0], pics[1]) > 0, first ?? '');
+    }
   }
 }
 

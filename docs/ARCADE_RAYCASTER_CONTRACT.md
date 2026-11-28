@@ -88,7 +88,7 @@ The runtime must stay within DOCK chunks 0-1 (16,384 bytes); report the size.
   * The picture's size and screen position are those of the point (depth 64, lateral `ty`). For `tx < 64` the offset from the middle column
     is therefore only `tx / 64` of what the true bearing would give: the billboard is pulled toward the middle. Example: `tx` 16, `ty` 32 is a
     bearing of 63 degrees, outside the 60 degree view, yet its centre is drawn at column 119. A 16 x 16 billboard (55 pixels wide) has a
-    column in view up to `|ty|` about 52, a 32 x 32 one (111 wide) up to about 69, whatever `tx` is in 1..63.
+    column in view up to `|ty|` about 52, a 32 x 32 one (111 wide) up to about 68, whatever `tx` is in 1..63.
   * No jump at 64: `dp` is continuous. Nearer than 64 with the same `ty` the size and the place stay still (walls and other billboards can
     still change what covers it).
   * It vanishes in one step when `tx` goes from 1 to 0, from wherever it was drawn (possibly 48 rows high in the middle).

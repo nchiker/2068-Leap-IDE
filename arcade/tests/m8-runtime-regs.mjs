@@ -27,6 +27,7 @@ function makeGame(nticks, seed, { div = 3, colw = 4 } = {}) {
   const assets = [R.randomAsset(r, 16, 16, 1, 3), R.randomAsset(r, 32, 32, 1, 2), R.randomAsset(r, 8, 8, 1, 1)];
   const insts = [0, 1, 2, 0, 1];
   let pose = R.randomPose(r, map, mw, mh);
+  const near = rng(seed + 77);              // its own stream: the rest of the script is as before the near billboards
   const script = Array.from({ length: nticks }, (_, k) => {
     const t = [];
     pose = { x: Math.max(300, Math.min(mw * 256 - 300, pose.x + r.int(-60, 60))), y: Math.max(300, Math.min(mh * 256 - 300, pose.y + r.int(-60, 60))), a: (pose.a + r.int(-6, 6)) & 255 };
@@ -36,6 +37,10 @@ function makeGame(nticks, seed, { div = 3, colw = 4 } = {}) {
       const d = r.int(200, 1400), lat = r.int(-500, 500);
       t.push(op.showf(i, (pose.x + ((d * cs - lat * sn) >> 8)) & 0xFFFF, Math.max(0, pose.y + ((d * sn + lat * cs) >> 8)), (k + i) % 4));   // mostly in front
     });
+    if (k % 2 === 1) {                       // one of them nearer than 64 (depth 1..63): the projection-depth clamp, in the projection and for BB_TAB
+      const cs2 = R.cosa8(pose.a), sn2 = R.sina8(pose.a), d = near.int(3, 63), lat = near.int(-35, 35);
+      t.push(op.showf((k >> 1) % insts.length, (pose.x + ((d * cs2 - lat * sn2) >> 8)) & 0xFFFF, Math.max(0, pose.y + ((d * sn2 + lat * cs2) >> 8)), k % 4), op.bbtab((k >> 1) % insts.length));
+    }
     if (k % 3 === 0) t.push(op.setwall(r.int(256, (mw - 1) * 256), r.int(256, (mh - 1) * 256), r.int(0, 4)));
     t.push(op.wall(r.int(-300, 6000), r.int(-300, 6000)), op.hit(r.int(0, 4), r.int(0, 4)), op.fxmul(r.int(-30000, 30000), r.int(-300, 300)), op.cosa(k * 7), op.sina(k * 11), op.bbtab(k % 5));
     if (k === 0) t.push(op.play(0));
@@ -47,7 +52,7 @@ function makeGame(nticks, seed, { div = 3, colw = 4 } = {}) {
 }
 const romLabels = ['ray_check', 'in_image', 'ray_assets', 'ray_boot', 'ray_map', 'ray_tables', 'inc_div', 'inc_div8', 'ray_pat', 'ray_attrs', 'ray_tick', 'ray_mask_dirty', 'ray_render',
   'ray_setup', 'cos_t', 'mul_p', 'step_of', 'fx8', 'ray_cast', 'ray_one', 'dda_patch', 'axis', 'gen_muls', 'gen_mul', 'mul8x16', 'HITX', 'HITY', 'hit_c', 'rw_column', 'rw_go', 'rw_done',
-  'ray_bb', 'bb_project', 'recip_a', 'tm_cs', 'tm_sn', 'abs_hl', 'bb_sort', 'bb_tx', 'bb_draw', 'bb_xc', 'mul8x16c', 'RT_VIEW', 'clamp_hl', 'RT_SINA', 'RT_COSA', 'cos_q', 'RT_FXMUL',
+  'ray_bb', 'bb_project', 'recip_a', 'bb_dp', 'tm_cs', 'tm_sn', 'abs_hl', 'bb_sort', 'bb_tx', 'bb_draw', 'bb_xc', 'mul8x16c', 'RT_VIEW', 'clamp_hl', 'RT_SINA', 'RT_COSA', 'cos_q', 'RT_FXMUL',
   'RT_WALL', 'map_addr', 'RT_SETWALL', 'show_ray', 'ray_hit', 'rh_get'].map((k) => [k, S[k]]).filter(([, a]) => a !== undefined).sort((a, b) => a[1] - b[1]);
 const ranges = romLabels.map(([k, a], i) => [k, a, i + 1 < romLabels.length ? romLabels[i + 1][1] : S.M_RAY_E]);
 ranges.push(['RST_EVEN', S.RST_EVEN, S.RST_EVEN + 11], ['RST_ODD', S.RST_ODD, S.RST_ODD + 11], ['RAM: the row chain', S.CHAIN, S.DDA], ['RAM: the DDA loop', S.DDA, S.RAY_RAM_END],
@@ -82,7 +87,7 @@ for (const colw of [4, 2]) {
     m.portFF = ffBefore; m.tstates = t0;
     injections++;
   }
-  for (let f = 0; f < (QUICK ? 60 : 130); f++) {
+  for (let f = 0; f < (QUICK ? 76 : 130); f++) {   // (76: the near billboards make the quick form's ticks longer)
     const end = m.frameStart + M.tStatesPerFrame;
     while (m.tstates < end) {
       const cpu = m.cpu;
@@ -99,6 +104,9 @@ for (const colw of [4, 2]) {
   const missed = ranges.filter(([n], k) => !hitRange.has(k) && !bootOnly.has(n)).map(([n]) => n);
   check(`colw ${colw}: interrupts were injected in every part of the ray code that runs in play (${ranges.length - bootOnly.size} ranges)`, missed.length === 0 && injections > (QUICK ? 4000 : 9000),
     `${injections} injections at ${perPc.size} distinct addresses; not reached: ${missed.join(', ') || 'none'}`);
+  const clamp = S.bb_dp + 7;                // LD L,64: reached only with a depth of 1..63
+  check(`colw ${colw}: interrupts were injected at the near billboards' clamp instruction too`, S.bb_dp !== undefined && m.bus.read(clamp) === 0x2E && m.bus.read(clamp + 1) === 64 && (perPc.get(clamp) ?? 0) >= 2,
+    `${perPc.get(clamp) ?? 0} passes`);
   check(`colw ${colw}: the injected ISR always returns to the interrupted instruction`, noReturn === 0, `${noReturn} did not return`);
   check(`colw ${colw}: registers, alternates, IX / IY, SP, I, IM, IFF1 and the stack above SP unchanged across every injected interrupt`, violations.length === 0,
     violations.length ? `${violations.length} changes, first: pc ${hex(violations[0].pc0)} ${violations[0].reg}` : `${injections} injections`);

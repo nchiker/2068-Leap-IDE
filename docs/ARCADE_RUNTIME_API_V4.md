@@ -81,14 +81,16 @@ the phase pool) is not used.
 * **Walls (method B).** Per byte column (2 rays at 4 px, 4 at 2 px) runs of constant bytes from the centre outwards; even window rows use the even
   pattern byte, odd rows the odd one; every window byte is written once, none read.
 * **Billboards** (per visible instance with x <= map_w * 256 - 1 and y <= map_h * 256 - 1): dx = x - px, dy = y - py; T(a, c) = sign(a c) floor(|a| |c| / 256)
-  with cs = (C[a] + 8) >> 4, sn = (C[a + 192] + 8) >> 4; depth tx = T(dx, cs) + T(dy, sn) (< 64: not drawn), lateral ty = T(dy, cs) - T(dx, sn);
-  hgt = HGT[tx >> 3]; **height hpx = (h hgt) >> 4** rows (= h / 32 x 2 x HGT, contract section 3), **width wpx = hpx + hpx >> 3 + hpx >> 5** pixels
-  (37/32 of the height: the walls' horizontal / vertical scale, so the billboard is square in the world); centre sxc = 64 +- floor(64 |ty| / mulP(tx))
+  with cs = (C[a] + 8) >> 4, sn = (C[a + 192] + 8) >> 4; depth tx = T(dx, cs) + T(dy, sn) (<= 0: not drawn), **projection depth dp = max(tx, 64)**
+  (contract section 3, "Near billboards"), lateral ty = T(dy, cs) - T(dx, sn);
+  hgt = HGT[dp >> 3] (the code reads HGT[tx >> 3]: the same 48 below depth 264); **height hpx = (h hgt) >> 4** rows (= h / 32 x 2 x HGT, contract section 3), **width wpx = hpx + hpx >> 3 + hpx >> 5** pixels
+  (37/32 of the height: the walls' horizontal / vertical scale, so the billboard is square in the world); centre sxc = 64 +- floor(64 |ty| / mulP(dp))
   (an offset >= 192: not drawn), left edge L = sxc - wpx >> 1; ray j (centre pixel j colw + colw / 2) is a column when L <= xc < L + wpx and
   **tx < the wall's distance of ray j** (equal: the wall wins); source column floor((xc - L) ustep / 256), ustep = wb (RECIP[wpx] >> 5); window rows
   max(0, 48 + hgt - hpx) .. 48 + hgt - 1 (standing on the floor), source row floor((r - top) vstep / 256), vstep = floor(h RECIP[hpx] / 256); per
   pixel bg = (bg AND mask) OR image over the colw bits. Drawn after all walls, far to near by tx, equal tx: lower instance first.
-  `BB_TAB[i]` = (tx, min(127, max(0, sxc))) when at least one column was drawn, else (0, `$FFFF`).
+  The depth test and the order use the true tx (the record's depth word is tx);
+  `BB_TAB[i]` = (dp, min(127, max(0, sxc))) when at least one column was drawn, else (0, `$FFFF`).
 
 ### Routines (CALL; clobber AF BC DE HL; IX, IY and the alternate set preserved; no DI; interrupts may arrive anywhere)
 
@@ -157,7 +159,7 @@ billboards 96,861. Lose run 391 ticks: worst 205,502, none over. The overruns ar
   16 x 16 map. A ray never takes more than the array's diagonal (the ring rule).
 * Near-axis rays (a component below 16 / 4096) take the slow normalisation path (up to 11 shifts) and, below about 1 / 256, the exact 24-bit first
   distance: measured over every angle that produces such a ray (32 angles at 4 px, 82 at 2 px), all equal to the reference.
-* A billboard right in front of the viewer (tx just above 64) is drawn 144 rows high (clipped to the window) and up to 166 pixels wide (clipped to
+* A billboard right in front of the viewer (tx 64 or less) is drawn 144 rows high (clipped to the window) and up to 166 pixels wide (clipped to
   the view): up to 32 columns at 4 px, 64 at 2 px: 1,074 bytes of generated code, inside `RAY_BCODE`'s 1,280 (asserted; a 1,024-byte buffer
   overran into the distance arrays: found by the full billboard run, now a quick test and a mutant).
 
@@ -261,3 +263,76 @@ above `$4000` keeps its address and every published `RT_*` routine exists; the b
 The song player is in `sound.asm` of v2, v3 and v4 alike: `RT_MUSIC` (HL = the song's address; 0 is ignored) and `RT_NOMUSIC`; songs play from
 the frame interrupt, a one-channel effect borrows channel C while a song plays and a three-channel effect pauses it. State at `$FF00-$FF2A`. Costs,
 bytes, the register discipline and the tests: `docs/ARCADE_MUSIC_CONTRACT.md` section 5a; the games that use it: section 8a.
+
+## As built: near billboards (2026-11-27)
+
+Fix for the invisible melee enemy (`ARCADE_RAY_BASELINE.md` section 5). Rule and its visible consequences: `ARCADE_RAYCASTER_CONTRACT.md`
+section 3, "Near billboards". Short form: `tx <= 0` is not drawn; `1 <= tx <= 63` is projected (size, screen position, `DEPTH()`) at
+`dp = max(tx, 64)`; the wall test and the draw order keep the true `tx`. Every billboard with `tx >= 64` gives the same picture, `BB_TAB`,
+`RAY_BLIST` and records as before (checked old against new on the machine: 4,000 random 16-instance scenes per column width with no
+billboard at `tx` 1..63, 0 differences).
+
+**Code** (`raybb.asm`): the 1/4-cell cull became `tx = 0`; the new routine `bb_dp` (HL = max(tx, 64)) is called before `mulP` and for the
+`BB_TAB` depth; the early reject on `T(dx, cs) <= 0` is now `P2 = 0` (was `P2 <= 63`); the size code needs no clamp (`HGT` is 48 up to depth
+263). **Size** +7 bytes (15,586 -> 15,593; 791 free). Code after `raybb.asm` moved by 7 bytes (the `RT_*` entries there too), so compiled
+v4 games change bytes; `arcade/dist/v4` is republished.
+
+**Cost** (TSRun; `ray_render` with one billboard minus without, open 16 x 16 map, centred):
+
+| Billboard | before, depth 64 | after, depth 64..80 | after, depth 1..63 | before, depth 1..63 |
+|---|---|---|---|---|
+| 16 x 16, 4 px | 71,595 | 71,675 | 71,697 | 627 (not drawn) |
+| 32 x 32, 4 px | 235,948 | 236,028 | 236,050 | 627 (not drawn) |
+| 16 x 16, 2 px | 124,609 | 124,689 | 124,711 | 627 (not drawn) |
+| 32 x 32, 2 px | 430,738 | 430,738 | 430,760 | 627 (not drawn) |
+
+A far billboard costs 59 T more than before. A near one costs what a billboard at one cell already cost: **a 32 x 32 one is about 4
+refreshes at 4 px and 7 at 2 px.** There is still no draw budget; several near billboards add up.
+
+**`vaults.arc`** (`node tests/arcade-m8-vaults-perf.mjs --sweep`, the same compiler and game on the runtime before and after, 2026-11-27;
+a tick's budget is 4 refreshes, 234,752 T):
+
+| | before | after |
+|---|---|---|
+| win run, 1,433 ticks: median / 95th percentile | 156,742 / 185,490 | 157,414 / 193,029 |
+| win run: ticks over the budget | 8 (17, 18, 383-385, 998, 1413, 1414) | **13** (those and 386, 387, 393, 394, 1000: each has a wraith nearer than 64, which was not drawn before) |
+| win run: mean `ray_bb` / worst billboards in a picture / worst `ray_render` | 14,773 / 94,495 / 222,788 | 16,327 / 96,190 / 224,549 |
+| win run: worst tick (the scene switch) | 1,054,485 | 1,054,467 |
+| lose run, 389 ticks: median / ticks over (all scene switches) | 149,434 / 6 | 149,501 / 6 |
+| sweep, walls only, 5,597 poses: worst tick / over | 145,321 / 0 | 145,321 / 0 |
+| sweep, all 16 billboards: worst tick / over | 254,618 / 11 | 255,006 / 11 |
+
+The over-budget ticks run 5 refreshes. The sweep puts the viewer at cell middles, so it hardly meets a near billboard; its worst tick moves by
+the 59 T a billboard.
+
+
+**Tests.** `m8-common.mjs` `projectBB` / `drawBillboards` follow the rule. `m8-runtime.mjs`: the edge table of 4b under the new rule (71
+scenes) and six new checks per width (4c: depth 1..63 equals depth 64 on the machine alone; 14 angles and depths -70..70 against the
+reference; 60 mixed scenes; behind / beside / on the viewer not drawn; the wall test at 40 from a wall; the draw order). On the runtime
+before the fix 16 checks of that file fail. `m8-runtime-regs.mjs`: near billboards in the interrupt script, and injections at the clamp
+instruction itself are required (quick form: 76 refreshes instead of 60). `tests/arcade-m8-vaults.mjs`: the player's marker is never drawn
+in the four recorded runs, and section 8, a wraith walking into a standing player (6 checks, all failing on the old runtime).
+`m8-mutations.mjs`: 99 mutants; 10 `near:` mutants are new, one old one is retired (the 1/4-cell cull no longer exists) and two follow the
+changed text.
+
+**The m8 mutation harness had been vacuous since 2026-11-16** (stage 5, M4): the wall reference moved to `src/tools/raycast-ref.js`, the
+harness's scratch tree had no `src/`, so every suite crashed on import there and every mutant counted as killed (the "unmutated suites
+pass" check ran in the real tree). Fixed: `src` is linked into the scratch tree and the unmutated suites run there too. `m11`, `m12` and
+`m14` already linked `src`. The first real run of all 99 since then: **95 killed, 4 equivalent (the four listed in the file), 0 survivors**;
+92 kills are named failing checks, the other 3 were checked by hand and are real runtime failures (the frame loop not reached, twice;
+registers not preserved). So no old mutant had been surviving unnoticed.
+
+**Vaults.** No source change. The recorded win and lose runs play the same on both runtimes (every sample: variables, arrays, `SPR_TAB`,
+map); in the win run 33 samples differ in `BB_TAB` and the picture, each only through a billboard at `tx` 1..63 (before: not drawn); the
+lose run's pictures are identical. The player's marker `me` is a billboard exactly on the viewer (`tx = 0`): still never drawn. **A game
+that keeps such a marker must keep it exactly on the pose it passes to `VIEW`: one unit in front of the viewer it is now drawn full size.**
+`SHOOT`'s tolerance at `DEPTH` 64 is 123 columns, so any drawn near wraith can be hit.
+
+**What the engine fix does not cover.** A Vaults wraith can still hurt while undrawn when its centre is **on or behind the viewer plane**
+(`tx <= 0`, rejected by design). `MOVEEN` sends a wraith that is within `ESTEP` on both axes into its "slide sideways" branch, so in melee it
+keeps moving in 28-unit steps around the player and crosses that plane. Measured on the real runtime (the player stands): head on, 44 of 98
+samples on or behind the plane and 3 of 8 hits taken there; approached at 45 degrees, 72 of 98 and 8 of 9; started 20 to the side, none.
+Firing at it kills it in every open-floor case tried. A wraith that starts between the player and a wall 41 away slides behind the player and
+stays there (it may not step toward a wall). Placed exactly on the player it is undrawn for that turn and slides off. A game-side change
+(stand still when in reach) would remove most of this; it is not made here.
+
